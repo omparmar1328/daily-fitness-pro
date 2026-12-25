@@ -1,0 +1,17 @@
+{
+  "name": "Daily Fitness Pro",
+  "short_name": "Daily Fitness",
+  "description": "Simple daily workout, nutrition, and weight progression tracker.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f2ec",
+  "theme_color": "#23483b",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

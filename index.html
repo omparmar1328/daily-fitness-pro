@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#23483b">
+  <meta name="description" content="Daily Fitness Pro — simple daily workout, Indian vegetarian + eggs nutrition, and weight progression tracker.">
+  <title>Daily Fitness Pro</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <main class="shell">
+      <!-- Top Bar -->
+      <header class="top">
+        <div class="brand">
+          <span class="logo" aria-hidden="true">DF</span>
+          <div class="brand-text">
+            <strong>Daily Fitness</strong>
+            <small>Pro tracker</small>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="todayBtn" class="quiet">Today</button>
+          <button type="button" id="accountBtn" class="account-btn" aria-haspopup="dialog">
+            <span class="avatar" id="accountAvatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/></svg>
+            </span>
+            <span id="accountLabel">Account</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Hero Summary Card -->
+      <section class="hero" aria-label="Daily progress summary">
+        <div class="hero-copy">
+          <div class="eyebrow" id="heroEyebrow">Daily check-in</div>
+          <h1 id="heroTitle">Today</h1>
+          <p id="heroSub">Loading plan…</p>
+          <div class="hero-pills">
+            <button type="button" class="hero-pill" id="heroWorkPill">Workout 0 / 0</button>
+            <button type="button" class="hero-pill" id="heroFoodPill">Nutrition 0 / 0</button>
+          </div>
+        </div>
+        <div class="ring" aria-label="Daily completion percentage">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="track" cx="50" cy="50" r="43"/>
+            <circle id="ringBar" class="bar" cx="50" cy="50" r="43" stroke-dasharray="270.18 270.18" stroke-dashoffset="270.18"/>
+          </svg>
+          <div class="ring-text">
+            <strong id="percent">0%</strong>
+            <span>done</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Week & Date Navigation -->
+      <section class="calendar-bar" aria-label="Week and day navigation">
+        <div class="row weeknav">
+          <div class="week-meta">
+            <strong id="weekLabel">Week 1</strong>
+            <span class="week-range" id="weekRange"></span>
+          </div>
+          <div class="arrows">
+            <label class="date-jump" title="Jump to any date">
+              <span class="sr-only">Jump to date</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <input type="date" id="jumpDate" aria-label="Jump to any date">
+            </label>
+            <button type="button" class="arrow" id="prevWeek" aria-label="Previous week">‹</button>
+            <button type="button" class="arrow" id="nextWeek" aria-label="Next week">›</button>
+          </div>
+        </div>
+        <div class="days" id="days"></div>
+      </section>
+
+      <!-- Desktop Tabs (Mobile uses sticky bottom bar) -->
+      <nav class="tabs" aria-label="Main navigation">
+        <button type="button" class="tab" data-view="today">Today</button>
+        <button type="button" class="tab" data-view="work">Workout</button>
+        <button type="button" class="tab" data-view="food">Nutrition</button>
+        <button type="button" class="tab" data-view="progress">Progression</button>
+      </nav>
+
+      <!-- Optional banner to import offline local records after signing in -->
+      <div class="import-banner hidden" id="importBanner" role="region" aria-label="Import local records">
+        <div>
+          <strong id="importBannerTitle">Local records found on this device</strong>
+          <p id="importBannerText">Copy them safely into your cloud account without overwriting existing history.</p>
+        </div>
+        <div class="import-actions">
+          <button type="button" class="btn-lime" id="importBannerBtn">Import to account</button>
+          <button type="button" class="btn-ghost-light" id="importDismissBtn">Later</button>
+        </div>
+      </div>
+
+      <!-- View 1: Today Dashboard -->
+      <section id="todayView" class="view">
+        <div class="sectionhead">
+          <div>
+            <h2 id="todayWorkTitle">Today's workout</h2>
+            <p class="sub" id="todayWorkSub">Tick each exercise after 3 sets × 12–15 reps.</p>
+          </div>
+          <span class="badge" id="todayWorkBadge">0 / 0</span>
+        </div>
+        <div class="list" id="todayWorkList"></div>
+        <div class="inline-action" id="todayWorkAction"></div>
+
+        <div class="sectionhead section-gap">
+          <div>
+            <h2>Nutrition checklist</h2>
+            <p class="sub" id="todayFoodSub">Simple daily habits for Indian veg + eggs.</p>
+          </div>
+          <span class="badge" id="todayFoodBadge">0 / 0</span>
+        </div>
+        <div class="list" id="todayFoodList"></div>
+        <div class="note" id="todayNote"></div>
+      </section>
+
+      <!-- View 2: Workout Page -->
+      <section id="workoutView" class="view hidden">
+        <div class="schedule-card">
+          <div class="schedule-head">
+            <span class="eyebrow-dark">Weekly split</span>
+            <span class="muted-xs">Tap any day to view</span>
+          </div>
+          <div class="schedule-grid" id="scheduleGrid"></div>
+        </div>
+
+        <div class="sectionhead">
+          <div>
+            <h2 id="workSectionTitle">Workout</h2>
+            <p class="sub" id="workSectionSub">All exercises: 3 sets × 12–15 reps.</p>
+          </div>
+          <span class="badge" id="workBadge">0 / 0</span>
+        </div>
+        <div class="progress-line" aria-hidden="true"><div id="workProgressFill"></div></div>
+        <div class="list" id="workList"></div>
+        <div class="note" id="workNote"></div>
+      </section>
+
+      <!-- View 3: Nutrition Page -->
+      <section id="nutritionView" class="view hidden">
+        <div class="sectionhead">
+          <div>
+            <h2>Meals &amp; habits</h2>
+            <p class="sub" id="foodSectionSub">Tick each item as you complete it.</p>
+          </div>
+          <span class="badge" id="foodBadge">0 / 0</span>
+        </div>
+        <div class="progress-line" aria-hidden="true"><div id="foodProgressFill"></div></div>
+        <div class="list" id="foodList"></div>
+        <div class="note" id="foodNote"></div>
+
+        <div class="sectionhead section-gap">
+          <div>
+            <h2>Simple food ideas</h2>
+            <p class="sub">Indian vegetarian foods plus eggs.</p>
+          </div>
+        </div>
+        <div class="card food-guide">
+          <div class="food-group">
+            <span class="food-group-label">Protein sources</span>
+            <div class="chips">
+              <span class="chip protein">Eggs</span>
+              <span class="chip protein">Paneer</span>
+              <span class="chip protein">Soya chunks</span>
+              <span class="chip protein">Dal</span>
+              <span class="chip protein">Milk</span>
+              <span class="chip protein">Curd</span>
+            </div>
+          </div>
+          <div class="food-group">
+            <span class="food-group-label">Energy &amp; carbs</span>
+            <div class="chips">
+              <span class="chip carb">Oats</span>
+              <span class="chip carb">Rice</span>
+              <span class="chip carb">Roti</span>
+              <span class="chip carb">Bananas</span>
+            </div>
+          </div>
+          <div class="food-group">
+            <span class="food-group-label">Micronutrients &amp; daily base</span>
+            <div class="chips">
+              <span class="chip veg">Vegetables</span>
+              <span class="chip veg">Water</span>
+              <span class="chip veg">Creatine (optional)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 4: Progression Page -->
+      <section id="progressView" class="view hidden">
+        <div class="sectionhead">
+          <div>
+            <h2>Log weights</h2>
+            <p class="sub">Every save adds a new session. Old records are never overwritten.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="fields">
+            <label class="field">
+              Exercise
+              <select id="exerciseSelect"></select>
+            </label>
+            <label class="field">
+              Date
+              <input type="date" id="logDate">
+            </label>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span class="stat-label">Personal best</span>
+              <strong id="pbWeight">—</strong>
+              <small id="pbMeta">No records yet</small>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Previous session</span>
+              <strong id="prevWeight">—</strong>
+              <small id="prevMeta">First time logging</small>
+            </div>
+            <div class="stat-tile stat-tile-wide">
+              <span class="stat-label">Sessions saved</span>
+              <strong id="sessionCount">0</strong>
+              <small id="exerciseMuscle">Target: 3 × 12–15</small>
+            </div>
+          </div>
+
+          <div class="suggestion" id="suggestion"></div>
+
+          <div class="sets-container" id="setsInputs"></div>
+
+          <label class="field note-field">
+            Session note (optional)
+            <input type="text" id="sessionNote" maxlength="160" placeholder="e.g. Felt strong, clean reps, ready to move up">
+          </label>
+
+          <button type="button" class="primary" id="saveSessionBtn">Save new session</button>
+        </div>
+
+        <div class="sectionhead section-gap">
+          <div>
+            <h2>Weight progression</h2>
+            <p class="sub" id="historySub">0 saved sessions for this exercise</p>
+          </div>
+          <div class="mini-toggle" role="group" aria-label="Chart metric">
+            <button type="button" class="active" data-metric="maxWeight">Max kg</button>
+            <button type="button" data-metric="volume">Volume</button>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-readout" id="chartReadout"></div>
+          <svg id="plot" class="plot" viewBox="0 0 560 190" role="img" aria-label="Exercise weight progression chart"></svg>
+          <p class="muted chart-empty hidden" id="chartEmpty">Save your first session to see your progression chart.</p>
+        </div>
+
+        <div class="sectionhead section-gap">
+          <div>
+            <h2>Session history</h2>
+            <p class="sub">Stored permanently until you choose to delete an entry.</p>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="foot">
+        <div class="sync-status">
+          <span class="dot" id="syncDot" aria-hidden="true"></span>
+          <span id="savedStatus">Saved on this device</span>
+        </div>
+        <div class="foot-actions">
+          <button type="button" id="backupBtn">Save backup</button>
+          <button type="button" id="restoreBtn">Restore</button>
+          <input class="hidden" type="file" id="restoreFile" accept=".json,application/json">
+        </div>
+      </footer>
+    </main>
+
+    <!-- Sticky Bottom Navigation (Mobile) -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button type="button" class="bnav-btn" data-view="today">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+        <span>Today</span>
+      </button>
+      <button type="button" class="bnav-btn" data-view="work">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+        <span>Workout</span>
+      </button>
+      <button type="button" class="bnav-btn" data-view="food">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4 0 7 3.2 7 7.5 0 4.8-3 8.5-7 10.5-4-2-7-5.7-7-10.5C5 6.2 8 3 12 3z"/><path d="M12 10v11"/></svg>
+        <span>Nutrition</span>
+      </button>
+      <button type="button" class="bnav-btn" data-view="progress">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 4 3 6-7"/></svg>
+        <span>Progress</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Account / Auth Modal -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="authModalTitle">Your account</h2>
+        <button type="button" class="icon-close" id="closeAuthBtn" aria-label="Close">×</button>
+      </div>
+
+      <!-- State A: Supabase not configured yet -->
+      <div id="authNotConfigured" class="hidden">
+        <div class="info-box">
+          <strong>Running in local mode</strong>
+          <p>Your workouts, nutrition ticks, and weights are safely saved in this browser. Cloud accounts aren't connected yet.</p>
+        </div>
+        <p class="modal-copy">To enable accounts and sync across devices, add your Supabase Project URL and public anon key inside <code>config.js</code>, then run <code>supabase/schema.sql</code> in Supabase.</p>
+        <div class="modal-actions-stack">
+          <button type="button" class="primary" id="localBackupBtn">Save backup JSON</button>
+          <button type="button" class="secondary" id="localRestoreBtn">Restore backup JSON</button>
+          <button type="button" class="quiet-block" id="continueLocalBtn">Continue tracking locally</button>
+        </div>
+      </div>
+
+      <!-- State B: Signed Out (Sign In / Sign Up) -->
+      <div id="authFormPane" class="hidden">
+        <div class="auth-tabs">
+          <button type="button" class="active" id="loginModeBtn">Log in</button>
+          <button type="button" id="signupModeBtn">Create account</button>
+        </div>
+        <form id="authForm" novalidate>
+          <label class="field hidden" id="nameField">
+            Name
+            <input type="text" id="authName" autocomplete="name" placeholder="Your name">
+          </label>
+          <label class="field">
+            Email
+            <input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com" required>
+          </label>
+          <label class="field">
+            Password
+            <div class="password-wrap">
+              <input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 6 characters" required minlength="6">
+              <button type="button" class="pw-toggle" id="togglePwBtn">Show</button>
+            </div>
+          </label>
+          <div class="auth-message hidden" id="authMessage" role="alert"></div>
+          <button type="submit" class="primary" id="authSubmitBtn">Log in</button>
+        </form>
+        <p class="modal-footnote">Each account keeps its own private workout and nutrition history.</p>
+        <button type="button" class="quiet-block" id="guestContinueBtn">Continue on this device for now</button>
+      </div>
+
+      <!-- State C: Signed In -->
+      <div id="authProfilePane" class="hidden">
+        <div class="profile-box">
+          <div class="profile-avatar" id="profileAvatar">U</div>
+          <div class="profile-meta">
+            <strong id="profileName">User</strong>
+            <span id="profileEmail">you@example.com</span>
+            <small id="profileSyncLabel">Cloud sync active</small>
+          </div>
+        </div>
+        <div class="info-box hidden" id="profileLocalBox">
+          <strong id="profileLocalTitle">Local records available</strong>
+          <p>You have records saved on this device. Import them into your account so you never lose them.</p>
+          <button type="button" class="primary compact" id="profileImportBtn">Import local records</button>
+        </div>
+        <div class="modal-actions-stack">
+          <button type="button" class="secondary" id="syncNowBtn">Sync with cloud now</button>
+          <button type="button" class="secondary" id="cloudBackupBtn">Save backup JSON</button>
+          <button type="button" class="secondary" id="cloudRestoreBtn">Restore backup JSON</button>
+          <button type="button" class="danger-outline" id="logoutBtn">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card modal-sm">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p class="modal-copy" id="confirmBody"></p>
+      <div class="confirm-actions">
+        <button type="button" class="secondary" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="danger" id="confirmOkBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Optional Supabase JS client (falls back smoothly to local mode if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
