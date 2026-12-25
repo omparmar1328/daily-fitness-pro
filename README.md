@@ -2,6 +2,14 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Portrait Studio
+
+Profile includes an animated illustrated avatar with skin tone, face shape, hair, eyes, training clothes, accessories, expression and backdrop controls. You can also add a photo and tap or swipe the portrait to flip between the two. Save the profile to keep your changes.
+
+To show an athlete card and top personal records to leaderboard members, opt into the leaderboard. Sharing the photo is a separate option and defaults to off. Tap a leaderboard portrait to open its athlete card.
+
+For an existing Supabase project, run `supabase/avatar-update.sql` in the SQL Editor, then publish the updated static files including `avatar-studio.js` to GitHub Pages. New projects can use `supabase/schema.sql`. The SQL update adds the shared athlete views. No Edge Function redeployment is needed for Portrait Studio.
+
 ## Guided training and sync
 
 - Start or resume a guided workout from Today or Workout. Enter each set, mark it complete to start the rest timer, then save the exercise to log it and tick the workout checklist. An unfinished session is kept on this device.

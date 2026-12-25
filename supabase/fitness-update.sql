@@ -100,8 +100,35 @@ select coalesce(nullif(trim(p.fitness_settings->>'nickname'), ''), 'Athlete') as
   s.period, s.points, s.training_days, s.sessions_count, s.total_volume_kg,
   coalesce(st.streak, 0) as streak_days,
   dense_rank() over (partition by s.period order by s.points desc)::integer as rank,
-  (p.id = auth.uid()) as is_self
+  (p.id = auth.uid()) as is_self,
+  p.id as athlete_id,
+  coalesce(p.fitness_settings->'avatarConfig', '{}'::jsonb) as avatar_config
 from scores s join public.profiles p on p.id = s.id
 left join streaks st on st.user_id = p.id;
+
+
+-- Public athlete cards contain only details shared by leaderboard participants.
+create or replace view public.fitness_public_athletes as
+select p.id as athlete_id,
+  coalesce(nullif(trim(p.fitness_settings->>'nickname'), ''), 'Athlete') as display_name,
+  coalesce(p.fitness_settings->'avatarConfig', '{}'::jsonb) as avatar_config,
+  case when p.fitness_settings->>'sharePhoto' = 'true'
+    then coalesce(p.fitness_settings->>'profilePhoto', '') else '' end as photo,
+  coalesce(p.fitness_settings->>'goal', '') as fitness_goal,
+  coalesce((
+    select jsonb_agg(jsonb_build_object('exercise', r.name, 'weight', r.weight) order by r.weight desc, r.name)
+    from (
+      select coalesce(e.name, w.custom_exercise_name) as name, max(w.weight_kg) as weight
+      from public.workout_sessions s
+      join public.working_sets w on w.session_id = s.id
+      left join public.exercises e on e.id = w.exercise_id
+      where s.user_id = p.id
+      group by coalesce(e.name, w.custom_exercise_name)
+      order by max(w.weight_kg) desc, coalesce(e.name, w.custom_exercise_name)
+      limit 10
+    ) r
+  ), '[]'::jsonb) as records
+from public.profiles p
+where p.fitness_settings->>'leaderboard' = 'true';
 
 commit;

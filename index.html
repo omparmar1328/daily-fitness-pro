@@ -113,8 +113,24 @@
       <section id="profileView" class="view hidden">
         <div class="sectionhead"><div><div class="eyebrow-dark">Athlete studio</div><h2>Your profile</h2><p class="sub">Set your goals, training week and body measurements.</p></div></div>
         <form id="fitnessProfileForm" class="card feature-form">
+          <section class="avatar-studio" aria-label="Avatar studio">
+            <div class="avatar-stage">
+              <button type="button" class="portrait-flip portrait-large" id="studioPortrait" aria-label="Switch between avatar and profile photo"></button>
+              <div class="portrait-caption" id="portraitCaption">Avatar · Swipe to flip</div>
+            </div>
+            <div class="avatar-editor">
+              <div class="eyebrow-dark">Portrait studio</div><h3>Make it yours</h3>
+              <p class="sub">Customize your athlete, or add a photo. Swipe the portrait to switch sides.</p>
+              <div class="portrait-tools"><button type="button" class="mini-btn" id="randomPortrait">Surprise me</button><button type="button" class="mini-btn" id="resetPortrait">Reset avatar</button></div>
+              <div id="avatarControls" class="avatar-controls"></div>
+              <label class="field">Profile photo<input type="file" id="profilePhotoFile" accept="image/jpeg,image/png,image/webp"></label>
+              <button type="button" class="mini-btn" id="removeProfilePhoto">Remove photo</button>
+              <label class="check-line"><input type="checkbox" id="shareProfilePhoto"> Show my photo to leaderboard members</label>
+              <p class="sub" id="portraitFeedback" role="status"></p>
+            </div>
+          </section>
           <div class="fields">
-            <label class="field">Avatar<select id="fitAvatar"></select></label>
+            <select id="fitAvatar" hidden aria-hidden="true" tabindex="-1"></select>
             <label class="field">Display name for leaderboard<input id="fitNickname" maxlength="32" placeholder="Athlete"></label>
             <label class="field">Training goal<select id="fitGoal"><option>Build muscle</option><option>Get stronger</option><option>Improve fitness</option><option>Maintain fitness</option></select></label>
             <label class="field">Experience<select id="fitExperience"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
@@ -145,7 +161,7 @@
             <label class="field">Muscle mass (kg, optional)<input type="number" id="fitMuscle" min="1" max="250" step="0.1"></label>
             <label class="field">Waist (cm, optional)<input type="number" id="fitWaist" min="30" max="300" step="0.1"></label>
           </div>
-          <label class="check-line"><input type="checkbox" id="fitLeaderboard"> Join the leaderboard using my display name</label>
+          <label class="check-line"><input type="checkbox" id="fitLeaderboard"> Join the leaderboard and share my athlete card and top personal records</label>
           <button class="primary" type="submit">Save profile &amp; measurements</button>
           <p id="profileFeedback" class="sub" role="status"></p>
         </form>
@@ -153,7 +169,7 @@
         <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button><p id="planFeedback" class="sub" role="status"></p></div>
       </section>
       <section id="rankView" class="view hidden">
-        <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Leaderboard</h2><p class="sub">Compare this week or all time. Weekly rankings reset Monday at 00:00 UTC.</p></div></div>
+        <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Leaderboard</h2><p class="sub">Compare this week or all time. Tap a portrait to view an athlete’s profile and personal records.</p></div></div>
         <div class="rank-controls card">
           <div id="rankPeriods" class="plan-tabs"></div>
           <div id="rankMetrics" class="metric-pills"></div>
@@ -514,10 +530,16 @@
   <!-- Toast -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <dialog id="athleteDialog" class="athlete-dialog" aria-labelledby="athleteDialogTitle">
+    <button type="button" class="mini-btn dialog-close" id="closeAthleteDialog">Close</button>
+    <h2 id="athleteDialogTitle" class="sr-only">Athlete profile</h2>
+    <div class="athlete-dialog-content" id="athleteDialogContent"></div>
+  </dialog>
   <!-- Optional Supabase JS client (falls back smoothly to local mode if offline) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="config.js" defer></script>
   <script src="sync-queue.js" defer></script>
+  <script src="avatar-studio.js" defer></script>
   <script src="fitness-features.js" defer></script>
   <script src="app.js" defer></script>
 </body>

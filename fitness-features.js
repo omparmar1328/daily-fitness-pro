@@ -8,9 +8,9 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     'Hamstrings': ['Hamstrings', 'Glutes, hamstrings, back'], 'Glutes': ['Quads, glutes', 'Glutes, hamstrings, back'],
     'Calves': ['Calves'], 'Abs / Core': ['Abs', 'Core', 'Obliques']
   };
-  const avatars = ['💪','🏋️','🔥','⚡','🏃','🥇','🦁','🐼','🎯','🧠','🌿','⭐'];
+  const portraits = window.FitnessAvatar;
   const labels = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Rest'];
-  const blank = () => ({ nickname: '', goal: 'Build muscle', experience: 'Beginner', diet: '', equipment: '', notes: '', leaderboard: false, measurements: [], days: null, nutrition: '', nutritionDays: null, customExercises: [], avatar: '💪', chatMessages: [] });
+  const blank = () => ({ nickname: '', goal: 'Build muscle', experience: 'Beginner', diet: '', equipment: '', notes: '', leaderboard: false, measurements: [], days: null, nutrition: '', nutritionDays: null, customExercises: [], avatar: '💪', avatarConfig: portraits.normalize(), profilePhoto: '', sharePhoto: false, chatMessages: [] });
   let userId = null, profile = blank(), chat = [], pending = false, rankRequest = 0, failedRequest = null;
   let draftDays = null, draftCustom = [], editingDay = false, editingDate = null;
   const key = () => 'daily-fitness-profile-v1:' + (userId || 'guest');
@@ -112,7 +112,12 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     $('profileFeedback').textContent = '';
     draftDays = structuredClone(days());
     draftCustom = structuredClone(profile.customExercises || []);
-    $('fitAvatar').value = profile.avatar || '💪';
+    portraitDraft = portraits.normalize(profile.avatarConfig);
+    photoDraft = portraits.validPhoto(profile.profilePhoto) ? profile.profilePhoto : '';
+    portraitSide = false; photoLoadVersion++; photoLoading = false;
+    $('profilePhotoFile').value = ''; $('shareProfilePhoto').checked = !!profile.sharePhoto && !!photoDraft;
+    $('portraitFeedback').textContent = '';
+    drawPortraitEditor();
     drawSplitEditor();
     showHistory(); showPlan();
   }
@@ -282,6 +287,122 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     if (text != null) node.textContent = text;
     return node;
   }
+  let portraitDraft = portraits.normalize(), photoDraft = '', portraitSide = false, photoLoadVersion = 0, photoLoading = false;
+  function portraitFace(config, photo) {
+    const face = element('span', 'portrait-face');
+    if (photo && portraits.validPhoto(photo)) {
+      const img = element('img'); img.src = photo; img.alt = 'Profile photo'; face.append(img);
+    } else face.innerHTML = portraits.art(config);
+    return face;
+  }
+  function setupFlip(button, config, photo, initial, onSide, shared = false) {
+    let side = initial, start = null, swiped = false;
+    button.replaceChildren();
+    const inner = element('span', 'portrait-rotor');
+    const front = portraitFace(config), back = photo ? portraitFace(null, photo) : element('span', 'portrait-face portrait-empty', shared ? 'No shared photo' : 'Add a photo in Profile');
+    front.classList.add('portrait-front'); back.classList.add('portrait-back');
+    inner.append(front, back); button.append(inner);
+    function update() {
+      button.classList.toggle('show-photo', side);
+      button.setAttribute('aria-label', side ? 'Show avatar' : 'Show profile photo');
+      if (onSide) onSide(side);
+    }
+    function flip() { side = !side; update(); }
+    button.onclick = () => { if (swiped) { swiped = false; return; } flip(); };
+    button.onpointerdown = e => { start = e.clientX; swiped = false; button.setPointerCapture?.(e.pointerId); };
+    button.onpointerup = e => {
+      if (start !== null && Math.abs(e.clientX-start) > 35) { swiped = true; flip(); }
+      start = null;
+    };
+    button.onpointercancel = () => { start = null; };
+    update();
+  }
+  function drawStudioPortrait() {
+    setupFlip($('studioPortrait'), portraitDraft, photoDraft, portraitSide, side => {
+      portraitSide = side;
+      $('portraitCaption').textContent = (side ? 'Profile photo' : 'Avatar') + ' · Swipe or tap to flip';
+    });
+    $('removeProfilePhoto').disabled = !photoDraft;
+    $('shareProfilePhoto').disabled = !photoDraft;
+    if (!photoDraft) $('shareProfilePhoto').checked = false;
+  }
+  function drawPortraitEditor() {
+    const controls = $('avatarControls'); controls.replaceChildren();
+    const labels = {skin:'Skin tone', face:'Face shape', hair:'Hair color', style:'Hair style', eyes:'Eye color',
+      top:'Top style',
+      outfit:'Training top', accessory:'Accessories', expression:'Expression', backdrop:'Backdrop'};
+    Object.entries(portraits.options).forEach(([key, choices]) => {
+      const group = element('fieldset', 'portrait-options');
+      group.append(element('legend', '', labels[key]));
+      const row = element('div', 'portrait-option-row');
+      choices.forEach((choice, i) => {
+        const isColor = choice.startsWith('#');
+        const btn = element('button', isColor ? 'portrait-swatch' : 'portrait-chip', isColor ? '' : choice);
+        btn.type = 'button'; btn.setAttribute('aria-label', isColor ? labels[key] + ' ' + (i+1) : choice);
+        btn.title = isColor ? choice : choice;
+        if (isColor) btn.style.setProperty('--swatch', choice);
+        btn.setAttribute('aria-pressed', String(portraitDraft[key] === choice));
+        btn.onclick = () => {
+          portraitDraft[key] = choice; portraitSide = false; drawStudioPortrait();
+          row.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        };
+        row.append(btn);
+      });
+      group.append(row); controls.append(group);
+    });
+    drawStudioPortrait();
+  }
+  function renderIdentity() {
+    const config = portraits.normalize(profile.avatarConfig);
+    const photo = portraits.validPhoto(profile.profilePhoto) ? profile.profilePhoto : '';
+    for (const id of ['accountAvatar', 'profileAvatar']) {
+      const holder = $(id); holder.replaceChildren(portraitFace(config, photo));
+    }
+  }
+  async function loadProfilePhoto(file) {
+    if (!file) return '';
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
+      throw new Error('Choose a JPEG, PNG or WebP under 12 MB.');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+      const size = Math.min(img.naturalWidth, img.naturalHeight);
+      canvas.width = canvas.height = 512;
+      ctx.drawImage(img, (img.naturalWidth-size)/2, (img.naturalHeight-size)/2, size, size, 0, 0, 512, 512);
+      let data = canvas.toDataURL('image/jpeg', .78);
+      if (!portraits.validPhoto(data)) data = canvas.toDataURL('image/jpeg', .55);
+      if (!portraits.validPhoto(data)) throw new Error();
+      return data;
+    } catch { throw new Error('Could not prepare this photo. Try a different image.'); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  function bindPortrait() {
+    $('randomPortrait').onclick = () => {
+      portraitDraft = Object.fromEntries(Object.entries(portraits.options).map(([key, values]) =>
+        [key, values[Math.floor(Math.random() * values.length)]]));
+      portraitSide = false; drawPortraitEditor();
+    };
+    $('resetPortrait').onclick = () => {
+      portraitDraft = portraits.normalize(); portraitSide = false; drawPortraitEditor();
+    };
+    $('profilePhotoFile').onchange = async () => {
+      const version = ++photoLoadVersion, file = $('profilePhotoFile').files[0];
+      if (!file) return;
+      photoLoading = true; $('portraitFeedback').textContent = 'Preparing photo…';
+      try {
+        const photo = await loadProfilePhoto(file); if (version !== photoLoadVersion) return;
+        photoDraft = photo; portraitSide = true; drawStudioPortrait();
+        $('portraitFeedback').textContent = 'Photo ready. Save your profile to keep it.';
+      } catch (err) { if (version === photoLoadVersion) $('portraitFeedback').textContent = err.message; }
+      finally { if (version === photoLoadVersion) { photoLoading = false; $('profilePhotoFile').value = ''; } }
+    };
+    $('removeProfilePhoto').onclick = () => {
+      photoLoadVersion++; photoLoading = false; photoDraft = ''; portraitSide = false; drawStudioPortrait();
+      $('portraitFeedback').textContent = 'Photo removed from draft. Save your profile to apply.';
+    };
+    $('closeAthleteDialog').onclick = () => $('athleteDialog').close();
+  }
   function planCards(box, data, preview = false) {
     box.replaceChildren();
     const root = element('div', 'plan-studio');
@@ -392,7 +513,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     });
     let streak_days=0, d=active.has(utcToday)?utcToday:previous(utcToday);
     while(active.has(d) && streak_days<10000) { streak_days++; d=previous(d); }
-    return { display_name:profile.nickname || state.profileName || 'Athlete', avatar_emoji:profile.avatar || '💪',
+    return { display_name:profile.nickname || state.profileName || 'Athlete', avatar_emoji:profile.avatar || '💪', avatar_config:profile.avatarConfig,
       fitness_goal:profile.goal, points, training_days, sessions_count, total_volume_kg, streak_days, is_self:true, hidden:!profile.leaderboard };
   }
   function rankControls() {
@@ -411,17 +532,24 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     const publicRows=rankRows.filter(r=>!r.hidden).sort((a,b)=>Number(b[rankMetric])-Number(a[rankMetric]) || a.display_name.localeCompare(b.display_name));
     const unit = rankMetric==='total_volume_kg'?' kg':rankMetric==='points'?' pts':' days';
     const value = r => Math.round(Number(r[rankMetric])||0).toLocaleString()+unit;
+    function rankPortrait(r, className) {
+      const btn = element('button', className + ' rank-portrait');
+      btn.type = 'button'; btn.setAttribute('aria-label', 'View ' + r.display_name + ' profile');
+      btn.append(portraitFace(r.avatar_config));
+      btn.onclick = () => showAthlete(r);
+      return btn;
+    }
     if (!publicRows.length) box.append(element('p','sub','No public athletes yet.'));
     else {
       const podium=element('div','podium');
       [1,0,2].filter(i=>i<publicRows.length).forEach(i=>{
         const r=publicRows[i], card=element('div','podium-card place-'+(i+1)+(r.is_self?' is-self':''));
-        card.append(element('span','podium-place',i===0?'👑 1st':i===1?'2nd':'3rd'),element('span','podium-avatar',r.avatar_emoji||'💪'),
+        card.append(element('span','podium-place',i===0?'👑 1st':i===1?'2nd':'3rd'),rankPortrait(r,'podium-avatar'),
           element('strong','',r.display_name+(r.is_self?' · You':'')),element('span','',value(r))); podium.append(card);
       }); box.append(podium);
       publicRows.forEach((r,i)=>{
         const row=element('div','rank-row'+(r.is_self?' is-self':''));
-        row.append(element('strong','rank-number','#'+(i+1)),element('span','rank-avatar',r.avatar_emoji||'💪'),
+        row.append(element('strong','rank-number','#'+(i+1)),rankPortrait(r,'rank-avatar'),
           element('span','',r.display_name+(r.is_self?' · You':'')+' · 🔥 '+r.streak_days),element('strong','rank-value',value(r))); box.append(row);
       });
     }
@@ -430,6 +558,47 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       const row=element('div','rank-row is-self');
       row.append(element('span','rank-avatar',hidden.avatar_emoji),element('span','','You · Hidden (only you)'),element('strong','rank-value',value(hidden)));
       const opt=element('button','mini-btn','Opt in'); opt.type='button'; opt.onclick=()=>open('profile'); row.append(opt); box.append(row);
+    }
+  }
+  function localRecords() {
+    const best = new Map();
+    for (const s of state.data.sessions) {
+      const weight = Math.max(...s.sets.map(z => Number(z.weight) || 0));
+      best.set(s.exercise, Math.max(best.get(s.exercise) ?? -1, weight));
+    }
+    return [...best].sort((a,b) => b[1]-a[1]).slice(0,10).map(([exercise,weight]) => ({exercise,weight}));
+  }
+  async function showAthlete(row) {
+    const dialog = $('athleteDialog'), content = $('athleteDialogContent');
+    content.replaceChildren(element('p','sub','Loading athlete profile…'));
+    if (!dialog.open) dialog.showModal();
+    let data;
+    try {
+      if (row.is_self) data = { display_name:profile.nickname || state.profileName || 'Athlete',
+        avatar_config:profile.avatarConfig, photo:profile.profilePhoto, records:localRecords(), fitness_goal:profile.goal };
+      else {
+        if (!row.athlete_id || !state.sb) throw new Error();
+        const result = await state.sb.from('fitness_public_athletes').select('*').eq('athlete_id',row.athlete_id).maybeSingle();
+        if (result.error || !result.data) throw new Error();
+        data = result.data;
+      }
+    } catch {
+      if (dialog.open) content.replaceChildren(element('p','sub','This athlete profile is unavailable. Try again later.'));
+      return;
+    }
+    if (!dialog.open) return;
+    content.replaceChildren();
+    const stage = element('div','athlete-stage'), flip = element('button','portrait-flip portrait-large');
+    flip.type = 'button'; setupFlip(flip,data.avatar_config,portraits.validPhoto(data.photo) ? data.photo : '',false, null, !row.is_self);
+    stage.append(flip,element('small','sub','Swipe or tap to flip'));
+    const title = element('h2','',data.display_name || 'Athlete');
+    content.append(stage,title,element('p','sub',data.fitness_goal || 'Athlete'),element('h3','','Personal records'));
+    const records = Array.isArray(data.records) ? data.records : [];
+    if (!records.length) content.append(element('p','sub','No weight records yet.'));
+    for (const record of records.slice(0,10)) {
+      const line = element('div','record-line');
+      line.append(element('span','',String(record.exercise || 'Exercise')),element('strong','',Number(record.weight || 0).toLocaleString()+' kg'));
+      content.append(line);
     }
   }
   async function loadRank() {
@@ -492,7 +661,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     el.scrollTop = el.scrollHeight;
   }
   function context() {
-    const { chatMessages, chatUpdatedAt, ...coachProfile } = profile;
+    const { chatMessages, chatUpdatedAt, profilePhoto, sharePhoto, avatarConfig, avatar, ...coachProfile } = profile;
     return { profile: { ...coachProfile, measurements: profile.measurements.slice(-12), days: days() },
       recentSessions: state.data.sessions.slice(-30).map(s => ({ date: s.date, exercise: s.exercise, sets: s.sets })),
       recentChecks: Object.keys(state.data.checks).slice(-100), catalog: [...names.keys()] };
@@ -606,7 +775,9 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       Number.isFinite(m.height) && m.height >= 80 && m.height <= 260
     ).slice(-200).map(m => ({ date: m.date, weight: m.weight, height: m.height,
       muscle: Number.isFinite(m.muscle) ? m.muscle : null, waist: Number.isFinite(m.waist) ? m.waist : null })) : [];
-    next.avatar = avatars.includes(raw.avatar) ? raw.avatar : '💪';
+    next.avatarConfig = portraits.normalize(raw.avatarConfig);
+    next.profilePhoto = portraits.validPhoto(raw.profilePhoto) ? raw.profilePhoto : '';
+    next.sharePhoto = raw.sharePhoto === true && !!next.profilePhoto;
     next.customExercises = Array.isArray(raw.customExercises) ? raw.customExercises.filter(x => x && typeof x.name === 'string' && x.name.length <= 80 && muscles[x.muscle]).slice(0, 100) : [];
     if (raw.days) next.days = validDays(raw.days, false, new Map([...names.keys(), ...next.customExercises.map(x => x.name)].map(n => [n,true])));
     next.nutritionDays = validMeals(raw.nutritionDays);
@@ -856,7 +1027,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   function bind() {
     bindTimer(); bindCoachTools(); loadChat();
     renderNutrition();
-    avatars.forEach(a => { const opt = element('option', '', a); opt.value = a; $('fitAvatar').append(opt); });
+    bindPortrait();
     Object.keys(muscles).forEach(m => { const opt = element('option', '', m); opt.value = m; $('customMuscle').append(opt); });
     $('resetSplit').onclick = async () => {
       if (await askConfirm('Reset weekly split?', 'Your draft day changes will be replaced with the default Push / Pull / Legs split.', 'Reset')) {
@@ -879,9 +1050,10 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     $('rankProfile').onclick = () => open('profile');
     $('fitnessProfileForm').onsubmit = async e => {
       e.preventDefault();
+      if (photoLoading) { $('portraitFeedback').textContent = 'Wait for the photo preview before saving.'; return; }
       const measurement = { date: $('fitDate').value, weight: Number($('fitWeight').value), height: Number($('fitHeight').value), muscle: Number($('fitMuscle').value) || null, waist: Number($('fitWaist').value) || null };
       const measurements = [...profile.measurements.filter(m => m.date !== measurement.date), measurement].sort((a,b) => a.date.localeCompare(b.date));
-      const next = { ...profile, nickname: $('fitNickname').value.trim(), goal: $('fitGoal').value, experience: $('fitExperience').value, diet: $('fitDiet').value.trim(), equipment: $('fitEquipment').value.trim(), notes: $('fitNotes').value.trim(), leaderboard: $('fitLeaderboard').checked, measurements, days: draftDays, customExercises: draftCustom, avatar: $('fitAvatar').value };
+      const next = { ...profile, nickname: $('fitNickname').value.trim(), goal: $('fitGoal').value, experience: $('fitExperience').value, diet: $('fitDiet').value.trim(), equipment: $('fitEquipment').value.trim(), notes: $('fitNotes').value.trim(), leaderboard: $('fitLeaderboard').checked, measurements, days: draftDays, customExercises: draftCustom, avatarConfig:portraits.normalize(portraitDraft), profilePhoto:photoDraft, sharePhoto:!!photoDraft && $('shareProfilePhoto').checked };
       if (next.leaderboard && !next.nickname) { $('profileFeedback').textContent = 'Enter a display name to join the leaderboard.'; return; }
       const button = e.submitter; if (button) button.disabled = true;
       try { await saveProfile(next); $('profileFeedback').textContent = 'Profile saved.'; showHistory(); showPlan(); toast('Profile saved'); }
@@ -920,5 +1092,5 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       await sendCoachRequest(message, image);
     };
   }
-  return { renderOverview, openSession, exitSession, renderSession, bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
+  return { renderIdentity, renderOverview, openSession, exitSession, renderSession, bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
 };

@@ -1985,3 +1985,123 @@ textarea { font: inherit; resize: vertical; border: 1px solid #c9d7ca; border-ra
   .session-nav button { flex: 1; }
   .sync-banner { align-items: start; flex-direction: column; }
 }
+
+/* Portrait studio */
+.avatar-studio {
+  display: grid;
+  grid-template-columns: minmax(170px, .8fr) minmax(0, 1.6fr);
+  gap: 24px;
+  align-items: start;
+  padding: 20px;
+  border: 1px solid #bdcebf;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #e7f0e4, #f8f5eb 65%, #e7ecdf);
+}
+.avatar-stage {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 22px 12px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 15%, #547666, #213e35 65%, #172b26);
+  color: #f4f5e9;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 9px 22px #20392e24;
+}
+.portrait-flip {
+  display: block;
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  perspective: 900px;
+  touch-action: pan-y;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.portrait-large {
+  width: min(100%, 230px);
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 3px #c6d7ab, 0 0 0 7px #ffffff20, 0 12px 26px #0b1d1866;
+}
+.portrait-rotor, .portrait-face, .portrait-front, .portrait-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.portrait-rotor {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.2,.75,.25,1);
+}
+.portrait-flip.show-photo .portrait-rotor { transform: rotateY(180deg); }
+.portrait-front, .portrait-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.portrait-back { transform: rotateY(180deg); }
+.portrait-face { overflow: hidden; border-radius: 50%; }
+.portrait-face img, .portrait-face svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portrait-empty { display: grid; place-items: center; padding: 12px; background: #355246; color: #fff; text-align: center; }
+.avatar-bust { transform-origin: 50% 95%; animation: portrait-breathe 5s ease-in-out infinite; }
+@keyframes portrait-breathe {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-1.5px) rotate(.65deg); }
+}
+.portrait-caption { font-size: .78rem; font-weight: 650; letter-spacing: .02em; text-align: center; }
+.avatar-editor h3 { margin: 4px 0; }
+.avatar-controls { display: grid; gap: 10px; margin: 16px 0; }
+.portrait-options { min-width: 0; padding: 0; margin: 0; border: 0; }
+.portrait-options legend { font-size: .82rem; font-weight: 700; color: #29463a; margin-bottom: 5px; }
+.portrait-option-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.portrait-swatch, .portrait-chip { cursor: pointer; border: 1px solid #a8b9aa; }
+.portrait-swatch {
+  width: 29px; height: 29px; border-radius: 50%; background: var(--swatch);
+  box-shadow: inset 0 1px 2px #ffffff50;
+}
+.portrait-chip { border-radius: 20px; background: #f8f7ef; padding: 6px 11px; color: #29463a; font-size: .8rem; }
+.portrait-swatch[aria-pressed="true"], .portrait-chip[aria-pressed="true"] {
+  outline: 2px solid #31594d; outline-offset: 2px;
+}
+.portrait-chip[aria-pressed="true"] { background: #d1e3c9; }
+#accountAvatar .portrait-face, #profileAvatar .portrait-face { width: 100%; height: 100%; }
+#accountAvatar, #profileAvatar { overflow: hidden; padding: 0; }
+.rank-portrait {
+  padding: 0; border: 2px solid #9aaa91; border-radius: 50%; overflow: hidden;
+  width: 40px; height: 40px; background: #d2e9d8; cursor: pointer; flex-shrink: 0;
+}
+.podium-avatar.rank-portrait { width: clamp(46px, 10vw, 76px); height: clamp(46px, 10vw, 76px); }
+.athlete-dialog {
+  width: min(440px, calc(100% - 28px)); max-height: 85vh; padding: 20px;
+  border: 1px solid #b5c6b7; border-radius: 22px; background: #f8f7ef; color: #233b31;
+  box-shadow: 0 18px 70px #10251e55;
+}
+.athlete-dialog::backdrop { background: #15281f99; }
+.dialog-close { display: block; margin-left: auto; }
+.athlete-stage { display: grid; justify-items: center; gap: 12px; padding: 16px; border-radius: 17px; background: #e0ebdc; }
+.athlete-stage .portrait-large { width: 145px; }
+.record-line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ccd8c9; }
+@media (max-width: 650px) {
+  .avatar-studio { grid-template-columns: 1fr; padding: 12px; gap: 16px; }
+  .avatar-stage .portrait-large { width: 155px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-bust { animation: none; }
+  .portrait-rotor { transition: none; }
+}
+.avatar-eyes { transform-box: fill-box; transform-origin: center; animation: portrait-blink 6s infinite; }
+@keyframes portrait-blink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-eyes { animation: none; }
+}
+.portrait-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+@media (min-width: 651px) {
+  .avatar-stage { position: sticky; top: 12px; }
+}
