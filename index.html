@@ -40,6 +40,11 @@
         </div>
       </header>
 
+      <div id="syncBanner" class="sync-banner hidden" role="status">
+        <div><strong>Changes waiting to sync</strong><p id="syncBannerText"></p></div>
+        <button type="button" class="secondary compact" id="retrySyncBanner">Retry now</button>
+      </div>
+
       <!-- Hero Summary Card -->
       <section id="dashboardHero" class="hero" aria-label="Daily progress summary">
         <div class="hero-copy">
@@ -145,7 +150,7 @@
           <p id="profileFeedback" class="sub" role="status"></p>
         </form>
         <div class="card section-gap"><h3>Measurement history</h3><div id="bodyChart"></div><div id="measurementHistory"></div></div>
-        <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button></div>
+        <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button><p id="planFeedback" class="sub" role="status"></p></div>
       </section>
       <section id="rankView" class="view hidden">
         <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Leaderboard</h2><p class="sub">Compare this week or all time. Weekly rankings reset Monday at 00:00 UTC.</p></div></div>
@@ -194,6 +199,7 @@
           <span class="badge" id="todayWorkBadge">0 / 0</span>
         </div>
         <div class="list" id="todayWorkList"></div>
+        <button type="button" class="primary compact" id="startTodaySession">Start guided workout</button>
         <div class="inline-action" id="todayWorkAction"></div>
 
         <div class="sectionhead section-gap">
@@ -208,6 +214,14 @@
       </section>
 
       <!-- View 2: Workout Page -->
+      <section id="sessionView" class="view hidden">
+        <div class="session-header">
+          <div><div class="eyebrow-dark">Guided workout</div><h2 id="sessionTitle">Workout session</h2><p class="sub" id="sessionMeta"></p></div>
+          <button type="button" class="secondary compact" id="exitSession">Exit session</button>
+        </div>
+        <div class="progress-line"><div id="sessionProgress"></div></div>
+        <div class="card session-card" id="sessionCard"></div>
+      </section>
       <section id="workoutView" class="view hidden">
         <div class="schedule-card">
           <div class="schedule-head">
@@ -225,7 +239,8 @@
           <span class="badge" id="workBadge">0 / 0</span>
         </div>
         <div id="workFocus" class="focus-badges"></div>
-        <button type="button" class="secondary compact" id="editDay">Edit day</button>
+        <div class="work-actions"><button type="button" class="primary compact" id="startWorkSession">Start guided workout</button>
+        <button type="button" class="secondary compact" id="editDay">Edit day</button></div>
         <div id="dayEditor" class="card hidden"></div>
         <div class="progress-line" aria-hidden="true"><div id="workProgressFill"></div></div>
         <div class="list" id="workList"></div>
@@ -293,6 +308,11 @@
           </div>
         </div>
 
+        <div class="card monthly-card">
+          <div class="sectionhead"><div><div class="eyebrow-dark">Training overview</div><h3>Last 30 days</h3></div></div>
+          <div id="monthlyStats" class="recap-stats"></div>
+          <div id="volumeTrend" class="volume-trend"></div>
+        </div>
         <button type="button" class="secondary compact" id="exportCsv">Export sessions CSV</button>
         <div class="card">
           <div class="fields">
@@ -366,7 +386,8 @@
       <footer class="foot">
         <div class="sync-status">
           <span class="dot" id="syncDot" aria-hidden="true"></span>
-          <span id="savedStatus">Saved on this device</span>
+          <span id="savedStatus" role="status">Saved on this device</span>
+          <button type="button" class="mini-btn hidden" id="retrySync">Retry sync</button>
         </div>
         <div class="foot-actions">
           <button type="button" id="backupBtn">Save backup</button>
@@ -496,6 +517,7 @@
   <!-- Optional Supabase JS client (falls back smoothly to local mode if offline) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="config.js" defer></script>
+  <script src="sync-queue.js" defer></script>
   <script src="fitness-features.js" defer></script>
   <script src="app.js" defer></script>
 </body>

@@ -1954,3 +1954,34 @@ textarea { font: inherit; resize: vertical; border: 1px solid #c9d7ca; border-ra
   .focus-summary::before { transition: none; }
 }
 .focus-summary::-webkit-details-marker { display: none; }
+
+/* Guided training and progress overview */
+.sync-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; margin: 0 0 14px; border: 1px solid #d7bb72; border-radius: 14px; background: #fff5d8; color: #59451d; }
+.sync-banner p { margin: 3px 0 0; font-size: .9rem; }
+.session-launch { margin: 8px 0 16px; }
+.work-actions, .session-header, .session-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.session-header { justify-content: space-between; margin: 12px 0; }
+.session-header h2 { margin: 4px 0; }
+.session-card { display: grid; gap: 14px; }
+.session-exercise-title { font-size: clamp(1.4rem,4vw,2rem); margin: 0; color: #18342a; letter-spacing: -.035em; }
+.guided-set { display: grid; grid-template-columns: 52px minmax(0,1fr) minmax(0,1fr) auto; gap: 10px; align-items: end; padding: 12px; border: 1px solid #d6e1d3; border-radius: 14px; background: #f5f7ef; }
+.guided-set > strong { align-self: center; color: #36563b; }
+.guided-set.is-done { background: #e8f2dd; border-color: #a8c481; }
+.guided-set .field { min-width: 0; }
+.guided-set input { width: 100%; }
+.guided-set button { min-height: 38px; }
+.session-nav { justify-content: space-between; }
+.session-finish-icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: #d9f29c; color: #23483b; font-size: 1.6rem; }
+.monthly-card { margin-bottom: 14px; }
+.monthly-card h3 { margin: 4px 0 0; }
+.volume-trend { margin-top: 14px; }
+.volume-bars { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; align-items: end; }
+.volume-bar-item { display: grid; gap: 4px; text-align: center; font-size: .78rem; color: #405847; }
+.volume-bar-track { height: 76px; display: flex; align-items: end; background: #eaf0e4; border-radius: 8px; overflow: hidden; }
+.volume-bar-fill { width: 100%; background: linear-gradient(#88ad68,#376a48); border-radius: 8px 8px 0 0; }
+@media (max-width: 480px) {
+  .guided-set { grid-template-columns: 1fr 1fr auto; gap: 7px; padding: 9px; }
+  .guided-set > strong { grid-column: 1 / -1; }
+  .session-nav button { flex: 1; }
+  .sync-banner { align-items: start; flex-direction: column; }
+}

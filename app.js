@@ -410,6 +410,7 @@
     sb: sbInfo.client,
     sbConfigured: sbInfo.configured,
     user: null,
+    offlineIdentity: false,
     profileName: '',
     exerciseIds: new Map(), // exercise name -> db bigint id
     localData: initialLocal,
@@ -426,6 +427,29 @@
     busy: false
   };
 
+  function cloudId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.floor(Math.random() * 16); return (c === 'x' ? r : (r & 3) | 8).toString(16);
+    });
+  }
+  const syncQueue = window.createFitnessSyncQueue(localStorage, cloudId);
+  const syncingAccounts = new Set();
+  function pendingCount() {
+    try { return state.user ? syncQueue.count(state.user.id) : 0; } catch { return 0; }
+  }
+  function overlayPending(data, id) {
+    try { return syncQueue.overlay(id, data); } catch { return data; }
+  }
+  function updateSyncControls() {
+    const count = pendingCount();
+    $('retrySync').classList.toggle('hidden', !count);
+    $('retrySync').textContent = count ? 'Retry sync (' + count + ')' : 'Retry sync';
+    $('syncBanner').classList.toggle('hidden', !count);
+    $('syncBannerText').textContent = count + ' ' + (count === 1 ? 'change is' : 'changes are') +
+      ' saved on this device' + (!navigator.onLine ? ' and will sync when you reconnect.' : '.');
+  }
+
   // ---------- UI utilities ----------
   let toastTimer = null;
   function toast(message) {
@@ -438,6 +462,7 @@
 
   function setStatus(mode, text) {
     state.syncStatus = mode;
+    updateSyncControls();
     const dot = $('syncDot');
     dot.className = 'dot';
     if (mode === 'cloud') dot.classList.add('cloud');
@@ -524,6 +549,7 @@
 
   async function pullCloudData(showToast = false) {
     if (!state.sb || !state.user) return;
+    const owner = state.user.id;
     setStatus('syncing', 'Syncing with cloud…');
     try {
       await ensureExerciseIds();
@@ -539,6 +565,7 @@
           .order('created_at', { ascending: true })
       ]);
 
+      if (state.user?.id !== owner) return;
       if (checksRes.error) throw checksRes.error;
       if (sessionsRes.error) throw sessionsRes.error;
 
@@ -596,8 +623,9 @@
         checks,
         sessions
       };
-      saveCloudCache(state.user.id, state.data);
-      setStatus('cloud', 'Synced to cloud');
+      overlayPending(state.data, owner);
+      saveCloudCache(owner, state.data);
+      setStatus(pendingCount() ? 'warn' : 'cloud', pendingCount() ? 'Saved on device · sync pending' : 'Synced to cloud');
       render();
       if (showToast) toast('Cloud data synced');
     } catch (err) {
@@ -607,31 +635,58 @@
     }
   }
 
-  async function syncCheckToCloud(dateStr, category, itemKey, completed) {
-    if (!state.sb || !state.user) return;
-    setStatus('syncing', 'Saving to cloud…');
-    const { error } = await state.sb.from('daily_checks').upsert(
-      {
-        user_id: state.user.id,
-        check_date: dateStr,
-        category,
-        item_key: itemKey,
-        completed
-      },
-      { onConflict: 'user_id,check_date,category,item_key' }
-    );
-    if (error) {
-      console.error('Failed to sync check:', error);
-      setStatus('warn', 'Saved locally — cloud sync pending');
-      toast('Saved on device; will retry when online');
-      return;
+  async function flushSyncQueue() {
+    const owner = state.user?.id;
+    if (!owner || !state.sb || state.offlineIdentity || syncingAccounts.has(owner)) return;
+    if (!pendingCount()) { updateSyncControls(); return; }
+    if (!navigator.onLine) { setStatus('warn', 'Saved on device · waiting for internet'); return; }
+    syncingAccounts.add(owner);
+    let completed = false;
+    setStatus('syncing', 'Uploading saved changes…');
+    try {
+      const pending = syncQueue.read(owner);
+      for (const [key, entry] of Object.entries(pending.checks)) {
+        if (state.user?.id !== owner) return;
+        const [date, category, ...parts] = key.split('|');
+        const { error } = await state.sb.from('daily_checks').upsert({
+          user_id: owner, check_date: date, category, item_key: parts.join('|'), completed: entry.completed
+        }, { onConflict: 'user_id,check_date,category,item_key' });
+        if (error) throw error;
+        syncQueue.ackCheck(owner, key, entry.version);
+      }
+      for (const session of pending.sessions) {
+        if (state.user?.id !== owner) return;
+        const result = await saveSessionToCloud(session, session.setIds, owner);
+        if (!result.ok) throw new Error(result.error || 'Upload failed');
+        syncQueue.removeSession(owner, session.id);
+        if (state.user?.id === owner) {
+          const saved = state.data.sessions.find(s => s.id === session.id);
+          if (saved) { saved.source = 'cloud'; saved.createdAt = result.createdAt || saved.createdAt; }
+        }
+      }
+      completed = true;
+      if (state.user?.id === owner) {
+        saveCloudCache(owner, state.data);
+        setStatus(pendingCount() ? 'warn' : 'cloud', pendingCount() ? 'Saved on device · sync pending' : 'Synced to cloud');
+      }
+    } catch (err) {
+      if (state.user?.id === owner) {
+        setStatus('warn', 'Saved on device · sync pending');
+        toast('Sync paused. Use Retry sync when you are ready.');
+      }
+    } finally {
+      syncingAccounts.delete(owner);
+      if (state.user?.id === owner) {
+        updateSyncControls();
+        if (completed && pendingCount()) setTimeout(flushSyncQueue, 0);
+      }
     }
-    setStatus('cloud', 'Synced to cloud');
   }
 
-  async function saveSessionToCloud(sessionObj) {
+  async function saveSessionToCloud(sessionObj, setIds = null, owner = state.user?.id) {
     if (!state.sb || !state.user) return { ok: false, localOnly: true };
     const okIds = await ensureExerciseIds();
+    if (state.user?.id !== owner) return { ok: false };
     const exerciseId = state.exerciseIds.get(sessionObj.exercise);
     const custom = features.findExercise(sessionObj.exercise)?.day === 'Custom';
     if (!custom && (!okIds || !exerciseId)) {
@@ -640,22 +695,20 @@
     const exInfo = features.findExercise(sessionObj.exercise);
     const trainingDay = exInfo && exInfo.day !== 'Custom' ? exInfo.day : SPLIT[dayIndexFromDate(sessionObj.date)];
 
-    const { data: insertedSession, error: sErr } = await state.sb
-      .from('workout_sessions')
-      .insert({
-        user_id: state.user.id,
-        training_date: sessionObj.date,
-        training_day: trainingDay,
-        notes: sessionObj.notes || null
-      })
-      .select('id, created_at')
-      .single();
+    const row = {
+      user_id: owner, training_date: sessionObj.date, training_day: trainingDay, notes: sessionObj.notes || null
+    };
+    const query = setIds
+      ? state.sb.from('workout_sessions').upsert({ ...row, id: sessionObj.id }, { onConflict: 'id' })
+      : state.sb.from('workout_sessions').insert(row);
+    const { data: insertedSession, error: sErr } = await query.select('id, created_at').single();
 
     if (sErr || !insertedSession) {
       return { ok: false, error: sErr ? sErr.message : 'Could not save workout session.' };
     }
 
     const setRows = sessionObj.sets.map((z, idx) => ({
+      ...(setIds ? { id: setIds[idx] } : {}),
       session_id: insertedSession.id,
       exercise_id: custom ? null : exerciseId,
       custom_exercise_name: custom ? sessionObj.exercise : null,
@@ -664,10 +717,13 @@
       reps: z.reps
     }));
 
-    const { error: wsErr } = await state.sb.from('working_sets').insert(setRows);
+    const setsQuery = setIds
+      ? state.sb.from('working_sets').upsert(setRows, { onConflict: 'id' })
+      : state.sb.from('working_sets').insert(setRows);
+    const { error: wsErr } = await setsQuery;
     if (wsErr) {
       // Clean up orphan session row so history remains spotless
-      await state.sb.from('workout_sessions').delete().eq('id', insertedSession.id);
+      if (!setIds) await state.sb.from('workout_sessions').delete().eq('id', insertedSession.id);
       return { ok: false, error: wsErr.message };
     }
 
@@ -846,14 +902,15 @@
 
   function renderNav() {
     document.querySelectorAll('[data-view]').forEach((btn) => {
-      const active = btn.dataset.view === state.view;
+      const active = btn.dataset.view === state.view || (state.view === 'session' && btn.dataset.view === 'work');
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
 
-    const showDashboard = !['profile', 'coach', 'rank'].includes(state.view);
+    const showDashboard = !['profile', 'coach', 'rank', 'session'].includes(state.view);
     $('dashboardHero').classList.toggle('hidden', !showDashboard);
     $('dashboardCalendar').classList.toggle('hidden', !showDashboard);
+    $('sessionView').classList.toggle('hidden', state.view !== 'session');
     $('todayView').classList.toggle('hidden', state.view !== 'today');
     $('workoutView').classList.toggle('hidden', state.view !== 'work');
     $('nutritionView').classList.toggle('hidden', state.view !== 'food');
@@ -877,8 +934,12 @@
       toast('Nutrition checklist complete!');
     }
 
-    if (state.user && state.sb) {
-      syncCheckToCloud(dateStr, category, itemKey, checked);
+    if (state.user) {
+      try {
+        syncQueue.putCheck(state.user.id, k, checked);
+        setStatus('warn', 'Saved on device · sync pending');
+        flushSyncQueue();
+      } catch { toast('Could not queue this change. Export a backup.'); }
     }
   }
 
@@ -1548,6 +1609,26 @@
     }
   }
 
+  async function recordSession(exercise, date, sets, notes = '') {
+    const owner = state.user?.id;
+    const session = { id: owner ? cloudId() : uid(), exercise, date, sets, notes,
+      createdAt: new Date().toISOString(), source: owner ? 'pending' : 'local' };
+    if (owner) {
+      try { syncQueue.putSession(owner, session); }
+      catch { toast('Device storage is unavailable. Session was not saved.'); return false; }
+      state.data.sessions.push(session);
+      saveCloudCache(owner, state.data);
+      setStatus('warn', 'Saved on device · sync pending');
+      toast('Session saved on device');
+      flushSyncQueue();
+    } else {
+      state.data.sessions.push(session);
+      if (!persistActive()) { state.data.sessions.pop(); toast('Storage unavailable. Export a backup.'); return false; }
+      toast('New session added to history');
+    }
+    return true;
+  }
+
   async function handleSaveSession() {
     if (state.busy) return;
     const date = $('logDate').value;
@@ -1573,59 +1654,29 @@
       return;
     }
 
-    const newSession = {
-      id: uid(),
-      exercise: state.selectedExercise,
-      date,
-      sets: rawSets.map((s) => ({ weight: Number(s.weight), reps: Number(s.reps) })),
-      notes: $('sessionNote').value.trim().slice(0, 160),
-      createdAt: new Date().toISOString(),
-      source: state.user ? 'cloud' : 'local'
-    };
-
     const btn = $('saveSessionBtn');
     btn.disabled = true;
     btn.textContent = 'Saving…';
     state.busy = true;
-
     try {
-      if (state.user && state.sb) {
-        setStatus('syncing', 'Saving session to cloud…');
-        const res = await saveSessionToCloud(newSession);
-        if (res.ok) {
-          newSession.id = res.id;
-          newSession.createdAt = res.createdAt || newSession.createdAt;
-          state.data.sessions.push(newSession);
-          saveCloudCache(state.user.id, state.data);
-          setStatus('cloud', 'Synced to cloud');
-          toast('Session saved to cloud');
-        } else {
-          // Keep user's entry safely in local storage instead of losing it!
-          newSession.source = 'local';
-          state.localData.sessions.push(newSession);
-          saveLocalData(state.localData);
-          state.data.sessions.push(newSession);
-          saveCloudCache(state.user.id, state.data);
-          setStatus('warn', 'Saved locally — cloud sync failed');
-          toast(res.error ? `Saved locally (${res.error})` : 'Saved locally for now');
-        }
-      } else {
-        state.data.sessions.push(newSession);
-        const ok = persistActive();
-        toast(ok ? 'New session added to history' : 'Saved for now — export a backup');
-      }
-
+      const saved = await recordSession(state.selectedExercise, date,
+        rawSets.map(s => ({ weight: Number(s.weight), reps: Number(s.reps) })), $('sessionNote').value.trim().slice(0, 160));
+      if (!saved) return;
       $('sessionNote').value = '';
       state.selectedChartIdx = -1;
-      renderProgressStatsAndHistory();
+      renderProgressStatsAndHistory(); features.renderOverview();
     } finally {
-      state.busy = false;
-      btn.disabled = false;
-      btn.textContent = 'Save new session';
+      state.busy = false; btn.disabled = false; btn.textContent = 'Save new session';
     }
   }
 
   async function handleDeleteSession(sessionObj) {
+    if (state.user && sessionObj.source === 'pending') {
+      if (syncingAccounts.has(state.user.id)) { toast('Wait for the current sync to finish.'); return; }
+      try { syncQueue.removeSession(state.user.id, sessionObj.id); }
+      catch { toast('Could not remove the pending session.'); return; }
+      updateSyncControls();
+    }
     if (state.user && state.sb && sessionObj.source === 'cloud') {
       setStatus('syncing', 'Deleting from cloud…');
       const ok = await deleteSessionFromCloud(sessionObj.id);
@@ -1644,7 +1695,7 @@
       saveCloudCache(state.user.id, state.data);
     }
     state.selectedChartIdx = -1;
-    renderProgressStatsAndHistory();
+    renderProgressStatsAndHistory(); features.renderOverview();
     toast('Session deleted');
   }
 
@@ -1664,8 +1715,9 @@
     if (state.view === 'today') renderTodayView();
     if (state.view === 'work') renderWorkoutView();
     if (state.view === 'food') renderNutritionView();
-    if (state.view === 'progress') renderProgressStatsAndHistory();
+    if (state.view === 'progress') { renderProgressStatsAndHistory(); features.renderOverview(); }
     features.gymRender();
+    if (state.view === 'session') features.renderSession();
   }
 
   // ---------- Auth Modal ----------
@@ -1786,22 +1838,54 @@
     }
   }
 
+  const LAST_ACCOUNT_KEY = 'daily-fitness-last-account-v1';
+  function rememberAccount(user) {
+    try { localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ id: user.id, name: state.profileName || '' })); } catch {}
+  }
+  function forgetAccount() { try { localStorage.removeItem(LAST_ACCOUNT_KEY); } catch {} }
+  function restoreOfflineAccount() {
+    if (navigator.onLine) return false;
+    try {
+      const last = JSON.parse(localStorage.getItem(LAST_ACCOUNT_KEY) || 'null');
+      const cached = last?.id && loadCloudCache(last.id);
+      if (!cached) return false;
+      state.user = { id: last.id }; state.profileName = last.name || ''; state.offlineIdentity = true;
+      features.switchUser(last.id); state.data = overlayPending(cached, last.id);
+      setStatus('warn', 'Offline · saved account data on this device'); render(); return true;
+    } catch { return false; }
+  }
+  async function resumeOnline() {
+    if (state.offlineIdentity) {
+      if (!state.sb) { setStatus('warn', 'Reconnect and reload to resume cloud sync'); return; }
+      try {
+        const { data } = await state.sb.auth.getSession();
+        if (!data?.session?.user || data.session.user.id !== state.user?.id) {
+          setStatus('warn', 'Log in again to sync saved changes'); return;
+        }
+        await onSignedIn(data.session.user);
+      } catch { setStatus('warn', 'Could not reconnect. Retry sync when online.'); }
+    } else await flushSyncQueue();
+  }
   async function onSignedIn(user) {
     state.user = user;
+    state.offlineIdentity = false;
     features.switchUser(user.id);
     state.importBannerDismissed = false;
     const cached = loadCloudCache(user.id);
-    state.data = cached || emptyData();
+    state.data = overlayPending(cached || emptyData(), user.id);
     render();
     await pullCloudData(false);
+    if (state.user?.id === user.id) { rememberAccount(user); flushSyncQueue(); }
     if (features.needsProfile() && state.user?.id === user.id) features.open('profile');
   }
 
   async function handleLogout() {
+    forgetAccount();
     if (state.sb) {
       await state.sb.auth.signOut();
     }
     state.user = null;
+    state.offlineIdentity = false;
     features.switchUser(null);
     state.profileName = '';
     state.data = state.localData;
@@ -1927,6 +2011,9 @@
       loadProgressForm();
     };
     $('saveSessionBtn').onclick = handleSaveSession;
+    $('startTodaySession').onclick = () => features.openSession('today');
+    $('startWorkSession').onclick = () => features.openSession('work');
+    $('exitSession').onclick = () => features.exitSession();
     $('editDay').onclick = () => features.toggleDayEditor(dayIndexFromDate(state.selectedDate), state.selectedDate);
     $('exportCsv').onclick = exportCsv;
 
@@ -1961,7 +2048,12 @@
     };
     $('authForm').onsubmit = handleAuthSubmit;
     $('logoutBtn').onclick = handleLogout;
-    $('syncNowBtn').onclick = () => pullCloudData(true);
+    $('syncNowBtn').onclick = async () => { await resumeOnline(); if (!state.offlineIdentity) await pullCloudData(true); };
+    $('retrySync').onclick = () => navigator.onLine ? resumeOnline() : flushSyncQueue();
+    $('retrySyncBanner').onclick = () => navigator.onLine ? resumeOnline() : flushSyncQueue();
+    window.addEventListener('offline', () => { if (pendingCount()) setStatus('warn', 'Saved on device · waiting for internet'); });
+    window.addEventListener('online', () => resumeOnline());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) flushSyncQueue(); });
 
     // Local import buttons
     $('importBannerBtn').onclick = () => importRecordsToCloud(state.localData);
@@ -2000,7 +2092,7 @@
     });
   }
 
-  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $, askConfirm });
+  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck });
 
   // ---------- Boot ----------
   async function boot() {
@@ -2015,15 +2107,19 @@
     $('logDate').value = state.selectedDate;
     render();
 
+    const offlineRestored = restoreOfflineAccount();
     if (state.sb) {
-      setStatus('local', 'Local mode · Sign in to sync');
-      const { data } = await state.sb.auth.getSession();
-      if (data && data.session && data.session.user) {
-        await onSignedIn(data.session.user);
+      if (!offlineRestored) {
+        setStatus('local', 'Local mode · Sign in to sync');
+        const { data } = await state.sb.auth.getSession();
+        if (data && data.session && data.session.user) await onSignedIn(data.session.user);
       }
 
       state.sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
+          if (state.offlineIdentity && !navigator.onLine) return;
+          forgetAccount();
+          state.offlineIdentity = false;
           state.user = null;
           features.switchUser(null);
           state.profileName = '';
@@ -2034,6 +2130,8 @@
           state.user = session.user;
         }
       });
+    } else if (offlineRestored) {
+      setStatus('warn', 'Offline · saved account data on this device');
     } else if (sbInfo.reason === 'unsafe_key') {
       setStatus('warn', 'Unsafe key blocked — use anon key');
     } else if (sbInfo.reason === 'offline_sdk') {

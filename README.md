@@ -2,6 +2,15 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Guided training and sync
+
+- Start or resume a guided workout from Today or Workout. Enter each set, mark it complete to start the rest timer, then save the exercise to log it and tick the workout checklist. An unfinished session is kept on this device.
+- Progression includes a 30-day overview of training days, sessions and volume.
+- Signed-in users can keep logging sets and checklist changes when the connection drops. Pending changes are shown in the app and retried when connectivity returns. Sign in and load your account online once on the device to enable cached account access. Profile and AI features still require a connection.
+- These updates use the existing Supabase tables. Publish `sync-queue.js` along with the other static files when deploying.
+
+Run the local checks with `node --test tests/catalog.test.mjs tests/sync-queue.test.mjs`.
+
 ## Training Studio v2
 
 Profile settings now support focus muscles on each training day, custom exercises, an avatar and body measurement trends. Select a muscle to add up to two matching exercises to the draft day. Save the profile to apply the changes. The Workout page offers an edit mode for reordering, removing and adding exercises.

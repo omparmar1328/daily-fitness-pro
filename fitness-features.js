@@ -1,4 +1,4 @@
-window.createFitnessFeatures = function ({ state, plan, split, dayShort, render, toast, closeAuthModal, stamp, $, askConfirm }) {
+window.createFitnessFeatures = function ({ state, plan, split, dayShort, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck }) {
   const names = new Map(plan.map(x => [x.name, x]));
   const muscles = {
     'Chest': ['Chest', 'Upper chest'], 'Back': ['Lats', 'Mid back', 'Glutes, hamstrings, back'],
@@ -11,7 +11,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   const avatars = ['💪','🏋️','🔥','⚡','🏃','🥇','🦁','🐼','🎯','🧠','🌿','⭐'];
   const labels = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Rest'];
   const blank = () => ({ nickname: '', goal: 'Build muscle', experience: 'Beginner', diet: '', equipment: '', notes: '', leaderboard: false, measurements: [], days: null, nutrition: '', nutritionDays: null, customExercises: [], avatar: '💪', chatMessages: [] });
-  let userId = null, profile = blank(), chat = [], pending = false, rankRequest = 0;
+  let userId = null, profile = blank(), chat = [], pending = false, rankRequest = 0, failedRequest = null;
   let draftDays = null, draftCustom = [], editingDay = false, editingDate = null;
   const key = () => 'daily-fitness-profile-v1:' + (userId || 'guest');
   function read() {
@@ -77,6 +77,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   function switchUser(id) {
     if (id === userId) return;
+    sessionDraft = null; sessionDraftKey = ''; failedRequest = null;
     userId = id; profile = read(); rebuildNames(); loadChat(); renderNutrition(); chat = []; pending = false; draftDays = null; rankRequest++;
     $('chatMessages').replaceChildren();
     clearPhoto(); $('chatInput').value = '';
@@ -91,6 +92,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   async function saveProfile(next) {
     const owner = userId;
+    if (owner && (state.offlineIdentity || !navigator.onLine)) throw new Error('Reconnect to save profile changes.');
     if (userId && state.sb) {
       const { error } = await state.sb.from('profiles').update({ fitness_settings: next }).eq('id', userId);
       if (error) throw new Error('Could not save your cloud profile. Run the latest SQL update and try again.');
@@ -460,6 +462,11 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     chat.forEach(m => {
       const bubble = document.createElement('div'); bubble.className = 'chat-bubble ' + m.role;
       bubble.append(m.role === 'assistant' ? coachText(m.text) : element('div', '', m.text));
+      if (m.retryable && failedRequest?.messageItem === m) {
+        const retry = element('button', 'mini-btn', 'Retry request'); retry.type = 'button'; retry.disabled = pending;
+        retry.onclick = () => sendCoachRequest(failedRequest.message, failedRequest.image, false);
+        bubble.append(retry);
+      }
       if (m.suggestions) m.suggestions.forEach(s => {
         const row = document.createElement('div'); row.className = 'suggestion-row';
         const select = document.createElement('select'); select.setAttribute('aria-label', 'Training day');
@@ -539,11 +546,11 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   function chatCacheKey() { return 'daily-fitness-chat-v2:' + (userId || 'guest'); }
   function cacheChat() {
-    try { localStorage.setItem(chatCacheKey(), JSON.stringify({ messages:chat.slice(-40), updatedAt:Date.now() })); } catch {}
+    try { localStorage.setItem(chatCacheKey(), JSON.stringify({ messages:chat.filter(m => !m.retryable).slice(-40), updatedAt:Date.now() })); } catch {}
   }
   async function persistChat() {
     cacheChat();
-    try { await saveProfile({ ...profile, chatMessages:chat.slice(-40), chatUpdatedAt:Date.now() }); }
+    try { await saveProfile({ ...profile, chatMessages:chat.filter(m => !m.retryable).slice(-40), chatUpdatedAt:Date.now() }); }
     catch { toast('Chat saved on this device for now.'); }
   }
   function loadChat() {
@@ -574,7 +581,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     $('removePhoto').onclick=clearPhoto;
     $('clearChat').onclick=async () => {
       if (!await askConfirm('Clear chat?', 'This removes your saved coach conversation.', 'Clear chat')) return;
-      chat=[]; drawChat(); await persistChat();
+      chat=[]; failedRequest=null; drawChat(); await persistChat();
     };
   }
   function validDays(raw, preserveSchedule = false, allowed = names) {
@@ -605,6 +612,117 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     next.nutritionDays = validMeals(raw.nutritionDays);
     await saveProfile(next);
   }
+  let sessionDraft = null, sessionDraftKey = '', sessionReturn = 'work';
+  function draftKey() { return 'daily-fitness-guided-v1:' + (state.user?.id || 'guest') + ':' + state.selectedDate; }
+  function saveDraft() {
+    try { localStorage.setItem(sessionDraftKey, JSON.stringify(sessionDraft)); }
+    catch { toast('Could not save the session draft on this device.'); }
+  }
+  function sessionExercises() { return workoutItemsForDayIndex(dayIndexFromDate(state.selectedDate)); }
+  function readDraft() {
+    const key = draftKey();
+    if (sessionDraftKey === key && sessionDraft) return sessionDraft;
+    sessionDraftKey = key; sessionDraft = null;
+    try { sessionDraft = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+    return sessionDraft;
+  }
+  function freshDraft() {
+    sessionDraft = { date: state.selectedDate, index: 0, entries: {} };
+    sessionDraftKey = draftKey(); saveDraft(); return sessionDraft;
+  }
+  function entryFor(name) {
+    if (!sessionDraft.entries[name]) {
+      const last = state.data.sessions.filter(s => s.exercise === name && s.date <= state.selectedDate)
+        .sort((a,b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+      sessionDraft.entries[name] = { logged: false, sets: Array.from({length:3}, (_,i) => ({
+        weight: last ? String(last.sets[i].weight) : '', reps: last ? String(last.sets[i].reps) : '12', done: false
+      })) };
+    }
+    return sessionDraft.entries[name];
+  }
+  function openSession(from) {
+    if (!sessionExercises().length) { toast('No exercises scheduled for this day.'); return; }
+    sessionReturn = from;
+    const draft = readDraft();
+    if (!draft || draft.date !== state.selectedDate || !draft.entries) freshDraft();
+    open('session');
+  }
+  function exitSession() {
+    state.view = sessionReturn; render(); window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  function renderSession() {
+    if (!readDraft()) freshDraft();
+    const exercises = sessionExercises(), card = $('sessionCard');
+    card.replaceChildren();
+    const completed = exercises.filter(ex => sessionDraft.entries[ex.name]?.logged).length;
+    $('sessionProgress').style.width = (exercises.length ? completed / exercises.length * 100 : 0) + '%';
+    $('sessionTitle').textContent = 'Guided workout';
+    $('sessionMeta').textContent = state.selectedDate + ' · ' + completed + ' of ' + exercises.length + ' exercises logged';
+    if (!exercises.length || completed === exercises.length) {
+      card.append(element('div', 'session-finish-icon', '✓'), element('h3', '', completed ? 'Workout complete' : 'Rest day'),
+        element('p', 'sub', completed ? 'Your three-set logs are saved. Take a moment to recover.' : 'No exercises are scheduled.'));
+      const done = element('button', 'primary', 'Back to workout'); done.type = 'button'; done.onclick = exitSession; card.append(done);
+      if (completed) {
+        const again = element('button', 'secondary', 'Start another session'); again.type = 'button';
+        again.onclick = async () => {
+          if (await askConfirm('Start another session?', 'Your saved logs will stay in history. The guided draft will reset.', 'Start')) { freshDraft(); renderSession(); }
+        }; card.append(again);
+      }
+      return;
+    }
+    const index = Math.min(Math.max(0, sessionDraft.index || 0), exercises.length - 1);
+    const ex = exercises[index], entry = entryFor(ex.name);
+    card.append(element('div', 'plan-kicker', 'Exercise ' + (index + 1) + ' of ' + exercises.length),
+      element('h3', 'session-exercise-title', ex.name), element('p', 'sub', ex.muscle + ' · ' + ex.target));
+    const cue = element('details', 'plan-guidance'); cue.append(element('summary', '', 'Form cue'), element('p', '', ex.cue));
+    card.append(cue);
+    if (entry.logged) card.append(element('p', 'focus-badge', '✓ Logged'));
+    entry.sets.forEach((set,i) => {
+      const row = element('div', 'guided-set' + (set.done ? ' is-done' : ''));
+      row.append(element('strong', '', 'Set ' + (i+1)));
+      [['weight','Weight (kg)',0,2000,'any'],['reps','Reps',1,1000,'1']].forEach(([key,label,min,max,step]) => {
+        const field = element('label', 'field', label), input = element('input');
+        input.type = 'number'; input.min = min; input.max = max; input.step = step;
+        input.inputMode = key === 'weight' ? 'decimal' : 'numeric'; input.value = set[key];
+        input.disabled = set.done || entry.logged;
+        input.oninput = () => { set[key] = input.value; saveDraft(); }; field.append(input); row.append(field);
+      });
+      const mark = element('button', 'mini-btn', set.done ? 'Undo' : 'Done'); mark.type = 'button'; mark.disabled = entry.logged;
+      mark.setAttribute('aria-label', (set.done ? 'Undo set ' : 'Complete set ') + (i+1));
+      mark.onclick = () => {
+        const w = Number(set.weight), r = Number(set.reps);
+        if (!set.done && (set.weight === '' || !Number.isFinite(w) || w < 0 || w > 2000 || !Number.isInteger(r) || r < 1 || r > 1000)) {
+          toast('Enter a valid weight and reps first.'); return;
+        }
+        set.done = !set.done; saveDraft(); renderSession();
+        if (set.done && entry.sets.some(z => !z.done)) startTimer(90);
+      };
+      row.append(mark); card.append(row);
+    });
+    const save = element('button', 'primary', entry.logged ? 'Exercise logged' : 'Save exercise & tick workout');
+    save.type = 'button'; save.disabled = entry.logged || entry.sets.some(z => !z.done);
+    save.onclick = async () => {
+      save.disabled = true;
+      const ok = await recordSession(ex.name, state.selectedDate, entry.sets.map(z => ({ weight:Number(z.weight), reps:Number(z.reps) })));
+      if (!ok) { save.disabled = false; return; }
+      entry.logged = true;
+      const next = exercises.findIndex((x,j) => j > index && !sessionDraft.entries[x.name]?.logged);
+      if (next >= 0) sessionDraft.index = next;
+      else {
+        const first = exercises.findIndex(x => !sessionDraft.entries[x.name]?.logged);
+        if (first >= 0) sessionDraft.index = first;
+      }
+      running = false; $('restTimer').classList.add('hidden');
+      saveDraft(); toggleCheck(state.selectedDate, 'workout', ex.name, true); renderSession();
+    };
+    card.append(save);
+    const nav = element('div', 'session-nav');
+    [-1,1].forEach(delta => {
+      const b = element('button', 'secondary compact', delta < 0 ? 'Previous exercise' : 'Next exercise'); b.type = 'button';
+      b.disabled = index + delta < 0 || index + delta >= exercises.length;
+      b.onclick = () => { sessionDraft.index = index + delta; saveDraft(); renderSession(); }; nav.append(b);
+    }); card.append(nav);
+  }
   let timerEnd = 0, remaining = 90, timerDuration = 90, running = false, audioContext = null;
   function paintTimer() {
     if (running) remaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
@@ -631,8 +749,43 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     paintTimer();
   }
   function restPrompt() { $('timerPrompt').hidden = false; }
+  function renderOverview() {
+    const end = new Date(), start = new Date(end); start.setDate(start.getDate()-29);
+    const first = stamp(start), last = stamp(end);
+    const sessions = state.data.sessions.filter(s => s.date >= first && s.date <= last);
+    const volume = s => s.sets.reduce((n,z) => n + z.weight*z.reps, 0);
+    const daysTrained = new Set(sessions.map(s => s.date)).size;
+    const total = sessions.reduce((n,s) => n + volume(s), 0);
+    const box = $('monthlyStats'); box.replaceChildren();
+    [['Training days', daysTrained], ['Exercise logs', sessions.length], ['Volume', Math.round(total).toLocaleString() + ' kg']].forEach(([label,value]) => {
+      const item = element('div', 'body-stat'); item.append(element('small', '', label), element('strong', '', value)); box.append(item);
+    });
+    const chart = $('volumeTrend'); chart.replaceChildren();
+    const buckets = Array.from({length:5}, (_,i) => {
+      const a = new Date(start); a.setDate(a.getDate()+i*6);
+      const b = new Date(a); b.setDate(b.getDate()+5);
+      const from=stamp(a), to=stamp(b);
+      return { from, to, value:sessions.filter(s=>s.date>=from && s.date<=to).reduce((n,s)=>n+volume(s),0) };
+    });
+    const max = Math.max(1, ...buckets.map(b=>b.value));
+    chart.append(element('p', 'sub', 'Volume by 6-day interval'));
+    const bars = element('div', 'volume-bars');
+    buckets.forEach(b => {
+      const item=element('div','volume-bar-item'), track=element('div','volume-bar-track');
+      const bar=element('div','volume-bar-fill'); bar.style.height = (b.value/max*100) + '%';
+      track.append(bar); item.append(element('strong','',Math.round(b.value).toLocaleString()),track,
+        element('small','',b.from.slice(5))); bars.append(item);
+    });
+    chart.append(bars);
+  }
   function gymRender() {
-    const gym = ['today','work','progress'].includes(state.view);
+    const gym = ['today','work','progress','session'].includes(state.view);
+    const available = sessionExercises().length > 0;
+    const draft = readDraft();
+    const resumable = draft && sessionExercises().some(ex => draft.entries?.[ex.name] && !draft.entries[ex.name].logged);
+    $('startTodaySession').textContent = $('startWorkSession').textContent = resumable ? 'Resume guided workout' : 'Start guided workout';
+    $('startTodaySession').classList.toggle('hidden', !available);
+    $('startWorkSession').classList.toggle('hidden', !available);
     $('gymTools').classList.toggle('hidden', !gym);
     if (!gym) $('restTimer').classList.add('hidden');
     $('weeklyRecap').classList.toggle('hidden', !['today','progress'].includes(state.view));
@@ -677,6 +830,29 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     $('resetTimer').onclick = () => startTimer(timerDuration, false);
     setInterval(paintTimer, 250);
   }
+  async function sendCoachRequest(message, image, appendUser = true) {
+    if (pending) return;
+    const user = userId;
+    if (failedRequest) chat = chat.filter(m => m !== failedRequest.messageItem);
+    failedRequest = null;
+    if (appendUser) chat.push({ role:'user', text:(message || 'Please review my physique for my training goals.') + (image ? ' [Photo attached]' : '') });
+    pending = true; $('sendChat').disabled = true; drawChat();
+    try {
+      const result = await ask('chat', message || 'Give me constructive physique coaching based on my goals.', image);
+      if (user !== userId) return;
+      const suggestions = (Array.isArray(result.suggestions) ? result.suggestions : [])
+        .filter(s => names.has(s.name) && Number.isInteger(s.day) && s.day >= 0 && s.day < 7).slice(0,5);
+      chat.push({ role:'assistant', text:String(result.answer || 'The coach returned no response.'), suggestions });
+      await persistChat();
+    } catch (err) {
+      if (user === userId) {
+        const messageItem = { role:'assistant', text:err.message, retryable:true };
+        chat.push(messageItem); failedRequest = { message, image, messageItem };
+      }
+    } finally {
+      if (user === userId) { pending = false; $('sendChat').disabled = false; drawChat(); }
+    }
+  }
   function bind() {
     bindTimer(); bindCoachTools(); loadChat();
     renderNutrition();
@@ -713,7 +889,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       finally { if (button) button.disabled = false; }
     };
     $('generatePlan').onclick = async () => {
-      const btn = $('generatePlan'); btn.disabled = true; btn.textContent = 'Building your plan…';
+      const btn = $('generatePlan'); btn.disabled = true; btn.textContent = 'Building your plan…'; $('planFeedback').textContent = '';
       try {
         const result = await ask('plan', 'Build a seven-day training and nutrition plan using my saved preferences and schedule.', null);
         const proposed = validDays(result.days, true);
@@ -731,7 +907,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
         };
         actions.append(apply, cancel); box.append(actions);
         box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      } catch (err) { toast(err.message); }
+      } catch (err) { $('planFeedback').textContent = err.message + ' You can try again.'; }
       finally { btn.disabled = false; btn.textContent = 'Ask AI to build my plan'; }
     };
     $('chatForm').onsubmit = async e => {
@@ -740,18 +916,9 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       if (!message && !file) return;
       let image;
       try { image = await photoData(); } catch (err) { toast(err.message); return; }
-      const user = userId;
-      chat.push({ role: 'user', text: (message || 'Please review my physique for my training goals.') + (file ? ' [Photo attached]' : '') });
-      pending = true; $('sendChat').disabled = true; $('chatInput').value = ''; clearPhoto(); drawChat();
-      try {
-        const result = await ask('chat', message || 'Give me constructive physique coaching based on my goals.', image);
-        if (user !== userId) return;
-        const suggestions = (Array.isArray(result.suggestions) ? result.suggestions : []).filter(s => names.has(s.name) && Number.isInteger(s.day) && s.day >= 0 && s.day < 7).slice(0, 5);
-        chat.push({ role: 'assistant', text: String(result.answer || 'No coaching response was returned.'), suggestions });
-        await persistChat();
-      } catch (err) { if (user === userId) chat.push({ role: 'assistant', text: err.message }); }
-      finally { pending = false; $('sendChat').disabled = false; drawChat(); }
+      $('chatInput').value = ''; clearPhoto();
+      await sendCoachRequest(message, image);
     };
   }
-  return { bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
+  return { renderOverview, openSession, exitSession, renderSession, bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
 };
