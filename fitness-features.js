@@ -185,7 +185,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     if (error) {
       let detail;
       try { detail = await error.context?.json(); } catch {}
-      throw new Error(detail?.error || 'Coach is unavailable. Check the Edge Function deployment and Gemini configuration.');
+      throw new Error(detail?.error || detail?.message || 'Coach is unavailable. Check the Edge Function deployment and Gemini configuration.');
     }
     if (!data) throw new Error('The coach returned no response.');
     if (data.error) throw new Error(data.error);
