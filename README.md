@@ -2,6 +2,42 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Athlete Studio update
+
+The profile now tracks dated weight, height, optional muscle mass and waist measurements. Choose a goal, experience level, diet, equipment and a training split for each weekday. The weekly leaderboard is opt-in. Each day with at least one completed workout check earns 10 points. Rankings reset on Monday at 00:00 UTC.
+
+Coach Studio uses Gemini through a Supabase Edge Function. Signed-in members can ask questions, attach a photo with consent, generate a seven-day training and meal plan, and add suggested catalog exercises to a chosen training day. The coach receives the saved profile and recent workout logs when a request is submitted. Generated plans require review and an explicit apply action. Workout logs retain the app’s existing three-set format.
+
+## Update an existing Supabase project
+
+1. In the Supabase SQL Editor, run `supabase/fitness-update.sql`. This adds profile settings and the weekly leaderboard. New projects can run the complete `supabase/schema.sql` instead.
+2. Deploy the `fitness-coach` Edge Function to the same project. With the Supabase CLI installed and linked to the project, run the following commands.
+
+   ```sh
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase functions deploy fitness-coach
+   ```
+
+3. In the Supabase Edge Functions secrets settings, add `GEMINI_API_KEY` with a Gemini API key. Optionally set `GEMINI_MODEL` to a supported model name. The default is `gemini-3.5-flash-lite` (with automatic fallback to `gemini-flash-lite-latest` and `gemini-3.5-flash`).
+4. Publish the updated static files to your existing GitHub Pages deployment. Include `fitness-features.js`, `app.js`, `index.html`, `styles.css` and `favicon.svg`.
+5. Sign in, complete the profile, opt into rankings if desired, and try Coach Studio.
+
+The function uses one configured Gemini key and reports quota exhaustion. It does not rotate keys across accounts. Quota reset timing depends on the provider. Keys shared in chat should be replaced before production use.
+
+The GitHub Pages deployment alone cannot run the Edge Function. Local tracking works without it. AI requests and shared rankings require a signed-in Supabase account.
+
+## Verification
+
+Run the JavaScript syntax checks and mocked coach tests with Node 22 or newer.
+
+```sh
+node --check app.js
+node --check fitness-features.js
+node --experimental-strip-types --test tests/coach.test.mjs
+```
+
+The coach tests use simulated Gemini responses. A live end-to-end check requires the deployed function, a configured Gemini key and a Supabase account.
+
 ## Features
 
 - **User accounts (Supabase Auth):** Sign up with name, email, and password. Each person only sees their own private workouts, nutrition checks, and personal records (enforced with PostgreSQL Row Level Security).
@@ -19,12 +55,15 @@ Daily Fitness Pro/
 ├── index.html          # App shell, views, and account modals
 ├── styles.css          # Responsive forest-green, cream & lime styling
 ├── app.js              # Tracking logic, charts, local migration & Supabase sync
+├── fitness-features.js # Athlete profiles, leaderboard and coach UI
 ├── config.js           # Public Supabase URL & anon/publishable key
 ├── config.example.js   # Example template for config.js
 ├── manifest.json       # Web app manifest for mobile home screen
 ├── favicon.svg         # App icon
 ├── supabase/
-│   └── schema.sql      # Complete database tables, triggers, indexes & RLS policies
+│   ├── schema.sql      # Complete database schema
+│   ├── fitness-update.sql # Existing project update
+│   └── functions/fitness-coach/ # Gemini Edge Function
 └── README.md
 ```
 

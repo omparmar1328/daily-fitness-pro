@@ -11,12 +11,17 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="bootLoading" class="boot-loading" role="status" aria-label="Loading fitness dashboard">
+    <div class="boot-panel"><div class="boot-brand"><img src="favicon.svg" alt=""> Daily Fitness Pro</div>
+    <div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton"></div>
+    <span>Loading your dashboard…</span></div>
+  </div>
   <div class="app">
     <main class="shell">
       <!-- Top Bar -->
       <header class="top">
         <div class="brand">
-          <span class="logo" aria-hidden="true">DF</span>
+          <span class="logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M7 15v10m5-14v18m16-18v18m5-14v10M12 20h16" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
           <div class="brand-text">
             <strong>Daily Fitness</strong>
             <small>Pro tracker</small>
@@ -24,6 +29,7 @@
         </div>
         <div class="top-actions">
           <button type="button" id="todayBtn" class="quiet">Today</button>
+          <button type="button" class="quiet" data-open-profile>Profile</button>
           <button type="button" id="accountBtn" class="account-btn" aria-haspopup="dialog">
             <span class="avatar" id="accountAvatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/></svg>
@@ -82,6 +88,8 @@
         <button type="button" class="tab" data-view="work">Workout</button>
         <button type="button" class="tab" data-view="food">Nutrition</button>
         <button type="button" class="tab" data-view="progress">Progression</button>
+        <button type="button" class="tab" data-view="rank">Leaderboard</button>
+        <button type="button" class="tab" data-view="coach">AI Coach</button>
       </nav>
 
       <!-- Optional banner to import offline local records after signing in -->
@@ -95,6 +103,53 @@
           <button type="button" class="btn-ghost-light" id="importDismissBtn">Later</button>
         </div>
       </div>
+
+      <section id="profileView" class="view hidden">
+        <div class="sectionhead"><div><div class="eyebrow-dark">Athlete studio</div><h2>Your profile</h2><p class="sub">Set your goals, training week and body measurements.</p></div></div>
+        <form id="fitnessProfileForm" class="card feature-form">
+          <div class="fields">
+            <label class="field">Display name for leaderboard<input id="fitNickname" maxlength="32" placeholder="Athlete"></label>
+            <label class="field">Training goal<select id="fitGoal"><option>Build muscle</option><option>Get stronger</option><option>Improve fitness</option><option>Maintain fitness</option></select></label>
+            <label class="field">Experience<select id="fitExperience"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+            <label class="field">Diet preferences<input id="fitDiet" maxlength="200" placeholder="Vegetarian, eggs, allergies…"></label>
+            <label class="field">Equipment<input id="fitEquipment" maxlength="200" placeholder="Full gym, dumbbells…"></label>
+            <label class="field">Training considerations<input id="fitNotes" maxlength="500" placeholder="Time limits, limitations…"></label>
+          </div>
+          <h3>Weekly training split</h3><p class="sub">Choose how you train each day. Rest days are supported.</p>
+          <div id="splitEditor" class="split-editor"></div>
+          <h3>Body measurements</h3>
+          <div class="fields">
+            <label class="field">Measurement date<input type="date" id="fitDate" required></label>
+            <label class="field">Weight (kg)<input type="number" id="fitWeight" min="20" max="500" step="0.1" required></label>
+            <label class="field">Height (cm)<input type="number" id="fitHeight" min="80" max="260" step="0.1" required></label>
+            <label class="field">Muscle mass (kg, optional)<input type="number" id="fitMuscle" min="1" max="250" step="0.1"></label>
+            <label class="field">Waist (cm, optional)<input type="number" id="fitWaist" min="30" max="300" step="0.1"></label>
+          </div>
+          <label class="check-line"><input type="checkbox" id="fitLeaderboard"> Join the weekly leaderboard using my display name</label>
+          <button class="primary" type="submit">Save profile &amp; measurements</button>
+          <p id="profileFeedback" class="sub" role="status"></p>
+        </form>
+        <div class="card section-gap"><h3>Measurement history</h3><div id="measurementHistory"></div></div>
+        <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button></div>
+      </section>
+      <section id="rankView" class="view hidden">
+        <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Weekly leaderboard</h2><p class="sub">Earn 10 points per day with a workout check. Rankings reset Monday UTC.</p></div></div>
+        <div id="rankList" class="card" aria-live="polite"></div>
+        <button type="button" class="secondary" id="rankProfile">Edit leaderboard preferences</button>
+      </section>
+      <section id="coachView" class="view hidden">
+        <div class="coach-hero"><div class="eyebrow">Training intelligence</div><h2>Coach Studio</h2><p>Training and nutrition guidance tailored to your profile and logged progress.</p></div>
+        <div class="card coach-card">
+          <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+          <form id="chatForm">
+            <label class="field">Ask your coach<textarea id="chatInput" rows="3" maxlength="2500" placeholder="How should I improve my pull day?"></textarea></label>
+            <label class="field photo-field">Optional physique photo<input type="file" id="chatPhoto" accept="image/jpeg,image/png,image/webp"></label>
+            <label class="check-line"><input type="checkbox" id="photoConsent"> I agree to send this photo to Gemini for coaching feedback.</label>
+            <button type="submit" class="primary" id="sendChat">Send to coach</button>
+          </form>
+          <p class="sub">Submitting sends your profile and recent workout logs to Gemini for coaching. Photos are sent only with your consent. Coaching cannot diagnose health conditions.</p>
+        </div>
+      </section>
 
       <!-- View 1: Today Dashboard -->
       <section id="todayView" class="view">
@@ -153,6 +208,7 @@
         <div class="progress-line" aria-hidden="true"><div id="foodProgressFill"></div></div>
         <div class="list" id="foodList"></div>
         <div class="note" id="foodNote"></div>
+        <div id="personalNutrition" class="card hidden section-gap"><h3>Your nutrition plan</h3><p id="personalNutritionText"></p></div>
 
         <div class="sectionhead section-gap">
           <div>
@@ -301,6 +357,8 @@
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 4 3 6-7"/></svg>
         <span>Progress</span>
       </button>
+      <button type="button" class="bnav-btn" data-view="rank"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8v7a4 4 0 0 1-8 0zM8 5H4v3c0 3 2 4 4 4m8-7h4v3c0 3-2 4-4 4m-4 2v5m-4 2h8"/></svg><span>Ranks</span></button>
+      <button type="button" class="bnav-btn" data-view="coach"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H9l-5 4zM8 9h8m-8 3h5"/></svg><span>Coach</span></button>
     </nav>
   </div>
 
@@ -322,6 +380,7 @@
         <div class="modal-actions-stack">
           <button type="button" class="primary" id="localBackupBtn">Save backup JSON</button>
           <button type="button" class="secondary" id="localRestoreBtn">Restore backup JSON</button>
+          <button type="button" class="secondary" data-open-profile>Edit fitness profile</button>
           <button type="button" class="quiet-block" id="continueLocalBtn">Continue tracking locally</button>
         </div>
       </div>
@@ -352,6 +411,7 @@
           <button type="submit" class="primary" id="authSubmitBtn">Log in</button>
         </form>
         <p class="modal-footnote">Each account keeps its own private workout and nutrition history.</p>
+        <button type="button" class="secondary" data-open-profile>Edit local fitness profile</button>
         <button type="button" class="quiet-block" id="guestContinueBtn">Continue on this device for now</button>
       </div>
 
@@ -371,6 +431,7 @@
           <button type="button" class="primary compact" id="profileImportBtn">Import local records</button>
         </div>
         <div class="modal-actions-stack">
+          <button type="button" class="secondary" data-open-profile>Edit fitness profile</button>
           <button type="button" class="secondary" id="syncNowBtn">Sync with cloud now</button>
           <button type="button" class="secondary" id="cloudBackupBtn">Save backup JSON</button>
           <button type="button" class="secondary" id="cloudRestoreBtn">Restore backup JSON</button>
@@ -398,6 +459,7 @@
   <!-- Optional Supabase JS client (falls back smoothly to local mode if offline) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="config.js" defer></script>
+  <script src="fitness-features.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

@@ -60,6 +60,7 @@
   });
 
   const PLAN_BY_NAME = new Map(PLAN.map((ex) => [ex.name, ex]));
+  let features;
 
   const MEALS = [
     { key: 'Breakfast', title: 'Breakfast', desc: 'Oats, milk and eggs' },
@@ -150,13 +151,17 @@
 
   // ---------- Domain helpers ----------
   function workoutItemsForDayIndex(dayIdx) {
+    const personalized = features && features.dayExercises(dayIdx);
+    if (personalized) return personalized;
     const splitName = SPLIT[dayIdx];
     if (splitName === 'Rest') return [];
     return PLAN.filter((ex) => ex.day === splitName);
   }
 
   function mealItemsForDayIndex(dayIdx) {
-    return MEALS.filter((m) => dayIdx !== 6 || m.key !== 'Gym snack');
+    const personalized = features && features.meals(dayIdx);
+    if (personalized) return personalized;
+    return MEALS.filter((m) => workoutItemsForDayIndex(dayIdx).length > 0 || m.key !== 'Gym snack');
   }
 
   function getChecksMap(dataObj) {
@@ -524,7 +529,7 @@
       await ensureExerciseIds();
 
       const [profileRes, checksRes, sessionsRes] = await Promise.all([
-        state.sb.from('profiles').select('full_name, start_date').eq('id', state.user.id).maybeSingle(),
+        state.sb.from('profiles').select('full_name, start_date, fitness_settings').eq('id', state.user.id).maybeSingle(),
         state.sb.from('daily_checks').select('check_date, category, item_key, completed').eq('user_id', state.user.id),
         state.sb
           .from('workout_sessions')
@@ -538,7 +543,9 @@
       if (sessionsRes.error) throw sessionsRes.error;
 
       let startDate = state.data.start || stamp(mondayOf(new Date()));
+      if (profileRes.error) throw profileRes.error;
       if (profileRes.data) {
+        features.receiveProfile(profileRes.data.fitness_settings);
         if (profileRes.data.full_name) state.profileName = profileRes.data.full_name;
         if (validDate(profileRes.data.start_date)) {
           startDate = stamp(mondayOf(parseDate(profileRes.data.start_date)));
@@ -782,11 +789,11 @@
 
     $('heroEyebrow').textContent = isToday ? 'Daily check-in · Today' : 'Daily check-in';
     $('heroTitle').textContent = selected.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-    $('heroSub').textContent = comp.dIdx === 6
-      ? 'Sunday · Rest & recovery day'
-      : `${SPLIT[comp.dIdx]} · Training day (3 sets × 12–15)`;
+    $('heroSub').textContent = comp.wTotal === 0
+      ? 'Rest & recovery day'
+      : `${features.dayLabel(comp.dIdx)} · Training day (3 sets × 12–15)`;
 
-    $('heroWorkPill').textContent = comp.dIdx === 6 ? 'Rest day' : `Workout ${comp.wDone} / ${comp.wTotal}`;
+    $('heroWorkPill').textContent = !comp.wTotal ? 'Rest day' : `Workout ${comp.wDone} / ${comp.wTotal}`;
     $('heroFoodPill').textContent = `Nutrition ${comp.fDone} / ${comp.fTotal}`;
 
     $('percent').textContent = `${comp.pct}%`;
@@ -815,18 +822,18 @@
       btn.className = 'day';
       if (ds === state.selectedDate) btn.classList.add('active');
       if (ds === realToday) btn.classList.add('is-today');
-      if (i === 6) btn.classList.add('rest-day');
+      if (!c.wTotal) btn.classList.add('rest-day');
       if (c.done === c.total && c.total > 0) btn.classList.add('full');
       else if (c.done > 0) btn.classList.add('partial');
       btn.setAttribute('aria-pressed', String(ds === state.selectedDate));
-      btn.setAttribute('aria-label', `${dt.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}, ${SPLIT[i]}, ${c.pct}% done`);
+      btn.setAttribute('aria-label', `${dt.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}, ${features.dayLabel(i)}, ${c.pct}% done`);
 
       const wd = document.createElement('span');
       wd.textContent = DAY_SHORT[i];
       const num = document.createElement('b');
       num.textContent = String(dt.getDate());
       const sp = document.createElement('em');
-      sp.textContent = i === 6 ? 'Rest' : SPLIT[i].split(' ')[0];
+      sp.textContent = features.dayLabel(i).split(' ')[0];
       const dot = document.createElement('i');
 
       btn.append(wd, num, sp, dot);
@@ -846,6 +853,7 @@
     $('workoutView').classList.toggle('hidden', state.view !== 'work');
     $('nutritionView').classList.toggle('hidden', state.view !== 'food');
     $('progressView').classList.toggle('hidden', state.view !== 'progress');
+    for (const name of ['profile', 'rank', 'coach']) $(name + 'View').classList.toggle('hidden', state.view !== name);
   }
 
   function toggleCheck(dateStr, category, itemKey, checked) {
@@ -984,7 +992,7 @@
     const el = document.createElement('div');
     el.className = 'empty';
     const strong = document.createElement('strong');
-    strong.textContent = 'Sunday rest day';
+    strong.textContent = 'Rest day';
     const p = document.createTextNode('No lifting scheduled today. Light walk, stretching, good food, and sleep.');
     el.append(strong, p);
     return el;
@@ -997,9 +1005,9 @@
 
   function renderTodayView() {
     const comp = dayCompletion(state.selectedDate);
-    $('todayWorkTitle').textContent = comp.dIdx === 6 ? 'Rest day' : `${SPLIT[comp.dIdx]} workout`;
-    $('todayWorkSub').textContent = comp.dIdx === 6
-      ? 'Recover and reset for Monday Push A.'
+    $('todayWorkTitle').textContent = !comp.wTotal ? 'Rest day' : `${features.dayLabel(comp.dIdx)} workout`;
+    $('todayWorkSub').textContent = comp.wTotal === 0
+      ? 'Recover before your next training day.'
       : 'Tick each exercise after 3 sets × 12–15 reps.';
     setBadge($('todayWorkBadge'), comp.wDone, comp.wTotal);
 
@@ -1030,14 +1038,14 @@
     }
 
     setBadge($('todayFoodBadge'), comp.fDone, comp.fTotal);
-    $('todayFoodSub').textContent = comp.dIdx === 6
-      ? 'Gym snack is skipped on Sunday rest days.'
-      : 'Indian vegetarian food + eggs.';
+    $('todayFoodSub').textContent = comp.wTotal === 0
+      ? 'Focus on regular meals and recovery.'
+      : 'Tick each meal or habit as you complete it.';
     const foodList = $('todayFoodList');
     foodList.replaceChildren();
     comp.foods.forEach((m) => foodList.append(createMealCard(m, state.selectedDate)));
 
-    $('todayNote').textContent = comp.dIdx === 6
+    $('todayNote').textContent = comp.wTotal === 0
       ? 'Recovery matters as much as training. Keep protein and water steady on rest days.'
       : 'Checklist ticks and weight logs are stored separately. Tap "Log" next to any exercise to record your 3 working sets.';
   }
@@ -1054,14 +1062,14 @@
       const daySpan = document.createElement('span');
       daySpan.textContent = DAY_SHORT[i];
       const nameStrong = document.createElement('strong');
-      nameStrong.textContent = SPLIT_SHORT[i];
+      nameStrong.textContent = features.dayLabel(i);
       pill.append(daySpan, nameStrong);
       pill.onclick = () => selectDate(stamp(addDays(weekStart, i)));
       grid.append(pill);
     }
 
-    $('workSectionTitle').textContent = comp.dIdx === 6 ? 'Sunday — Rest day' : `${SPLIT[comp.dIdx]} workout`;
-    $('workSectionSub').textContent = comp.dIdx === 6
+    $('workSectionTitle').textContent = comp.wTotal === 0 ? 'Rest day' : `${features.dayLabel(comp.dIdx)} workout`;
+    $('workSectionSub').textContent = comp.wTotal === 0
       ? 'No lifting scheduled today.'
       : `${comp.works.length} exercises · 3 sets × 12–15 reps each`;
     setBadge($('workBadge'), comp.wDone, comp.wTotal);
@@ -1075,16 +1083,16 @@
       comp.works.forEach((ex) => list.append(createWorkoutCard(ex, state.selectedDate, true)));
     }
 
-    $('workNote').textContent = comp.dIdx === 6
-      ? 'Rest and recover before Monday Push A.'
+    $('workNote').textContent = comp.wTotal === 0
+      ? 'Rest and recover before your next training day.'
       : 'Tap "Tip" on any exercise for a quick form cue and alternative, or "Log" to enter weights and reps.';
   }
 
   function renderNutritionView() {
     const comp = dayCompletion(state.selectedDate);
     setBadge($('foodBadge'), comp.fDone, comp.fTotal);
-    $('foodSectionSub').textContent = comp.dIdx === 6
-      ? 'Sunday rest day — gym snack skipped.'
+    $('foodSectionSub').textContent = comp.wTotal === 0
+      ? 'Rest day nutrition.'
       : 'Tick each item as you complete it.';
     $('foodProgressFill').style.width = comp.fTotal ? `${Math.round((100 * comp.fDone) / comp.fTotal)}%` : '0%';
 
@@ -1092,9 +1100,9 @@
     list.replaceChildren();
     comp.foods.forEach((m) => list.append(createMealCard(m, state.selectedDate)));
 
-    $('foodNote').textContent = comp.dIdx === 6
-      ? 'On rest days skip the gym snack. Focus on protein, water, and regular meals.'
-      : 'Adjust portions to your needs. Aim for consistent daily protein from eggs, dal, paneer, soya chunks, milk, and curd.';
+    $('foodNote').textContent = comp.wTotal === 0
+      ? 'Focus on protein, water, and regular meals on rest days.'
+      : 'Adjust portions to your needs and preferences. Keep hydration and regular meals consistent.';
   }
 
   // ---------- Progression ----------
@@ -1741,6 +1749,7 @@
           await onSignedIn(data.user);
           closeAuthModal();
           toast(`Welcome, ${name.split(' ')[0]}!`);
+          features.open('profile');
         } else {
           showAuthMessage('Account created! Please check your email to confirm your account, then log in.', true);
           setAuthMode('login');
@@ -1767,11 +1776,13 @@
 
   async function onSignedIn(user) {
     state.user = user;
+    features.switchUser(user.id);
     state.importBannerDismissed = false;
     const cached = loadCloudCache(user.id);
     state.data = cached || emptyData();
     render();
     await pullCloudData(false);
+    if (features.needsProfile() && state.user?.id === user.id) features.open('profile');
   }
 
   async function handleLogout() {
@@ -1779,6 +1790,7 @@
       await state.sb.auth.signOut();
     }
     state.user = null;
+    features.switchUser(null);
     state.profileName = '';
     state.data = state.localData;
     state.selectedChartIdx = -1;
@@ -1795,7 +1807,8 @@
       exportedAt: new Date().toISOString(),
       start: state.data.start,
       checks: state.data.checks,
-      sessions: state.data.sessions
+      sessions: state.data.sessions,
+      fitnessProfile: features.backupProfile()
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1825,8 +1838,9 @@
         ? `Import ${restored.sessions.length} workout sessions and ${Object.keys(restored.checks).length} checkmarks into your cloud account?`
         : `Replace local data with ${restored.sessions.length} workout sessions and ${Object.keys(restored.checks).length} checkmarks from this backup?`;
 
-      const ok = await askConfirm('Restore backup?', msg, state.user ? 'Import' : 'Restore', false);
+      const ok = await askConfirm('Restore backup?', msg + (parsed.fitnessProfile ? ' The saved fitness profile will also replace your current profile.' : ''), state.user ? 'Import' : 'Restore', false);
       if (!ok) return;
+      if (parsed.fitnessProfile) await features.restoreProfile(parsed.fitnessProfile);
 
       if (state.user && state.sb) {
         await importRecordsToCloud(restored);
@@ -1851,6 +1865,7 @@
       btn.onclick = () => {
         const nextView = btn.dataset.view;
         state.view = nextView;
+        features.enter(nextView);
         if (nextView === 'progress') {
           const todaysWork = workoutItemsForDayIndex(dayIndexFromDate(state.selectedDate));
           if (todaysWork.length && !todaysWork.some((x) => x.name === state.selectedExercise)) {
@@ -1959,6 +1974,8 @@
     });
   }
 
+  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $ });
+
   // ---------- Boot ----------
   async function boot() {
     if (navigator.userAgent.includes('DailyFitnessApp')) {
@@ -1967,6 +1984,7 @@
     }
 
     bindEvents();
+    features.bind();
     fillExerciseSelect();
     $('logDate').value = state.selectedDate;
     render();
@@ -1981,6 +1999,7 @@
       state.sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
           state.user = null;
+          features.switchUser(null);
           state.profileName = '';
           state.data = state.localData;
           setStatus('local', 'Saved on this device');
@@ -1998,9 +2017,14 @@
     }
   }
 
+  async function startApp() {
+    try { await boot(); }
+    catch (err) { console.error('Startup failed:', err); setStatus('warn', 'Could not finish cloud startup'); }
+    finally { $('bootLoading').classList.add('hidden'); }
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', startApp);
   } else {
-    boot();
+    startApp();
   }
 })();

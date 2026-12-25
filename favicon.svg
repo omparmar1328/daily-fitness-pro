@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <rect width="128" height="128" rx="30" fill="#23483b"/>
-  <text x="64" y="80" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="54" font-weight="800" fill="#d9f29c" letter-spacing="-2">DF</text>
+  <g transform="translate(14 14) scale(2.5)" fill="none" stroke="#d9f29c" stroke-width="3.5" stroke-linecap="round">
+    <path d="M7 15v10m5-14v18m16-18v18m5-14v10M12 20h16"/>
+  </g>
 </svg>
