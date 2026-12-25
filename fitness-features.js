@@ -111,10 +111,93 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       el.append(row);
     });
   }
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function planCards(box, data, preview = false) {
+    box.replaceChildren();
+    const root = element('div', 'plan-studio');
+    const header = element('div', 'plan-intro');
+    header.append(element('span', 'plan-kicker', preview ? 'AI recommendation' : 'Current plan'),
+      element('h4', '', preview ? 'Review your training week' : 'Your training week'),
+      element('p', '', preview ? 'Explore each day before applying this plan.' : 'Browse your saved workout and meal schedule.'));
+    root.append(header);
+    const tabs = element('div', 'plan-tabs');
+    tabs.setAttribute('aria-label', 'Plan sections');
+    const dayNav = element('div', 'plan-days');
+    dayNav.setAttribute('aria-label', 'Day of the week');
+    const content = element('div', 'plan-content');
+    let section = 'workout', selected = 0;
+    function draw() {
+      tabs.replaceChildren(); dayNav.replaceChildren(); content.replaceChildren();
+      ['workout', 'nutrition'].forEach(type => {
+        const btn = element('button', 'plan-tab' + (section === type ? ' selected' : ''), type === 'workout' ? 'Workout' : 'Nutrition');
+        btn.type = 'button'; btn.setAttribute('aria-pressed', String(section === type));
+        btn.onclick = () => { section = type; draw(); tabs.children[type === 'workout' ? 0 : 1].focus(); };
+        tabs.append(btn);
+      });
+      dayNav.hidden = section === 'nutrition' && !data.nutritionDays;
+      if (!dayNav.hidden) dayShort.forEach((day, i) => {
+        const btn = element('button', 'plan-day' + (i === selected ? ' selected' : ''), day);
+        btn.type = 'button'; btn.setAttribute('aria-pressed', String(i === selected));
+        btn.onclick = () => { selected = i; draw(); dayNav.children[i].focus(); };
+        dayNav.append(btn);
+      });
+      if (section === 'workout') {
+        const day = data.days[selected];
+        content.append(element('h5', 'plan-day-title', dayShort[selected] + ' · ' + day.label));
+        if (!day.exercises.length) content.append(element('p', 'plan-muted', 'Rest and recovery day.'));
+        day.exercises.forEach((name, i) => {
+          const row = element('div', 'plan-item');
+          row.append(element('span', 'plan-index', String(i + 1).padStart(2, '0')));
+          const copy = element('div', 'plan-item-copy');
+          copy.append(element('strong', '', name), element('span', '', names.get(name)?.muscle || 'Training'));
+          row.append(copy, element('span', 'plan-dose', '3 × 12–15'));
+          content.append(row);
+        });
+      } else {
+        content.append(element('h5', 'plan-day-title', data.nutritionDays ? dayShort[selected] + ' · Meals' : 'Nutrition guidance'));
+        if (data.nutritionDays) data.nutritionDays[selected].forEach(meal => {
+          const row = element('div', 'plan-meal');
+          row.append(element('strong', '', meal.name), element('p', '', meal.detail)); content.append(row);
+        });
+        if (data.nutrition) {
+          const details = element('details', 'plan-guidance');
+          const summary = element('summary', '', 'Nutrition guidance');
+          details.append(summary, element('p', '', data.nutrition)); content.append(details);
+          if (!data.nutritionDays) details.open = true;
+        } else if (!data.nutritionDays) content.append(element('p', 'plan-muted', 'No nutrition guidance saved yet.'));
+      }
+    }
+    root.append(tabs, dayNav, content); box.append(root); draw();
+  }
   function showPlan() {
-    $('savedPlan').textContent = profile.days
-      ? days().map((d, i) => dayShort[i] + ' · ' + d.label + ' · ' + d.exercises.length + ' exercises').join(' | ') + (profile.nutrition ? '\n' + profile.nutrition : '')
-      : 'Using the original weekly split. Ask the coach to personalize it.';
+    const box = $('savedPlan');
+    if (profile.days) planCards(box, { days: days(), nutrition: profile.nutrition, nutritionDays: profile.nutritionDays });
+    else {
+      box.replaceChildren(element('p', 'plan-empty', 'You are using the original weekly split. Ask the coach to create a personalized plan.'));
+    }
+  }
+  function coachText(text) {
+    const body = element('div', 'coach-response');
+    let list = null;
+    String(text).split('\n').forEach(raw => {
+      const line = raw.trim().replace(/\*\*/g, '');
+      if (!line) { list = null; return; }
+      const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)/);
+      if (bullet) {
+        if (!list) { list = element('ul', 'coach-list'); body.append(list); }
+        list.append(element('li', '', bullet[1]));
+      } else {
+        list = null;
+        const heading = line.match(/^#{1,6}\s+(.+)/);
+        body.append(element(heading ? 'strong' : 'p', heading ? 'coach-heading' : '', heading ? heading[1] : line));
+      }
+    });
+    return body;
   }
   async function loadRank() {
     const el = $('rankList'); const request = ++rankRequest;
@@ -147,7 +230,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     }
     chat.forEach(m => {
       const bubble = document.createElement('div'); bubble.className = 'chat-bubble ' + m.role;
-      const text = document.createElement('div'); text.textContent = m.text; bubble.append(text);
+      bubble.append(m.role === 'assistant' ? coachText(m.text) : element('div', '', m.text));
       if (m.suggestions) m.suggestions.forEach(s => {
         const row = document.createElement('div'); row.className = 'suggestion-row';
         const select = document.createElement('select'); select.setAttribute('aria-label', 'Training day');
@@ -246,17 +329,19 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
         const result = await ask('plan', 'Build a seven-day training and nutrition plan using my saved preferences and schedule.', null);
         const proposed = validDays(result.days, true);
         const nutritionDays = validMeals(result.nutritionDays);
-        const box = $('savedPlan'); box.replaceChildren();
-        const preview = document.createElement('p'); preview.textContent = proposed.map((d,i) => dayShort[i] + ' · ' + d.label + ': ' + d.exercises.join(', ')).join('\n') + '\n' + String(result.nutrition || '');
-        if (nutritionDays) preview.textContent += '\n' + nutritionDays.map((meals, i) =>
-          dayShort[i] + ' · ' + meals.map(m => m.name + ': ' + m.detail).join('; ')).join('\n');
-        const apply = document.createElement('button'); apply.type = 'button'; apply.className = 'primary'; apply.textContent = 'Apply this plan';
+        const box = $('savedPlan');
+        planCards(box, { days: proposed, nutritionDays, nutrition: String(result.nutrition || '') }, true);
+        const actions = element('div', 'plan-actions');
+        const apply = element('button', 'primary', 'Apply this plan'); apply.type = 'button';
+        const cancel = element('button', 'secondary', 'Discard preview'); cancel.type = 'button';
+        cancel.onclick = showPlan;
         apply.onclick = async () => {
           apply.disabled = true;
           try { await saveProfile({ ...profile, days: proposed, nutrition: String(result.nutrition || '').slice(0, 3000), nutritionDays }); fillProfile(); toast('Personalized plan applied'); }
           catch (err) { apply.disabled = false; toast(err.message); }
         };
-        box.append(preview, apply);
+        actions.append(apply, cancel); box.append(actions);
+        box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } catch (err) { toast(err.message); }
       finally { btn.disabled = false; btn.textContent = 'Ask AI to build my plan'; }
     };

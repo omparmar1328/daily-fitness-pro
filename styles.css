@@ -1802,3 +1802,47 @@ textarea { font: inherit; resize: vertical; border: 1px solid #c9d7ca; border-ra
 .boot-brand { display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 1.2rem; margin-bottom: 20px; }
 .boot-brand img { width: 42px; height: 42px; }
 #personalNutritionText { white-space: pre-line; }
+
+/* Readable plan review */
+#savedPlan { white-space: normal; color: #243b30; }
+.plan-studio { display: grid; gap: 16px; }
+.plan-intro { padding: 18px; border-radius: 16px; background: linear-gradient(120deg, #e4efdc, #f3f6e9); color: #213d2e; }
+.plan-kicker { display: block; color: #426448; font-size: .72rem; font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
+.plan-intro h4 { font-size: clamp(1.3rem, 3vw, 1.7rem); letter-spacing: -.035em; margin: 5px 0; }
+.plan-intro p, .plan-muted, .plan-empty { margin: 0; line-height: 1.55; color: #405749; font-size: .96rem; }
+.plan-tabs { display: flex; gap: 6px; padding: 5px; background: #e8ede5; border-radius: 13px; }
+.plan-tab, .plan-day { font: inherit; font-weight: 650; cursor: pointer; border: 1px solid transparent; color: #344c3c; }
+.plan-tab { flex: 1; padding: 11px; border-radius: 9px; background: transparent; }
+.plan-tab.selected { background: #fffef9; color: #1c3d2d; box-shadow: 0 2px 7px #263d2d18; }
+.plan-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+.plan-days[hidden] { display: none; }
+.plan-day { padding: 10px 3px; border-radius: 10px; background: #f6f7f0; border-color: #d4dfd1; }
+.plan-day.selected { background: #23483b; border-color: #23483b; color: #fff; }
+.plan-content { padding: 16px; background: #fffef9; border: 1px solid #d4dfd1; border-radius: 16px; }
+.plan-day-title { margin: 0 0 10px; color: #203d2e; font-size: 1.15rem; font-weight: 750; }
+.plan-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #e0e8dc; }
+.plan-index { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: #e7efdf; color: #36563b; font-size: .8rem; font-weight: 750; }
+.plan-item-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.plan-item-copy strong, .plan-meal strong { color: #203b2d; font-size: 1rem; }
+.plan-item-copy span { color: #516656; font-size: .86rem; }
+.plan-dose { color: #34543b; background: #edf3e5; border-radius: 8px; padding: 5px 8px; font-size: .8rem; white-space: nowrap; }
+.plan-meal { padding: 12px 0; border-top: 1px solid #e0e8dc; }
+.plan-meal p, .plan-guidance p { margin: 5px 0 0; color: #344a3b; font-size: 1rem; line-height: 1.65; overflow-wrap: anywhere; }
+.plan-guidance { border-top: 1px solid #e0e8dc; margin-top: 8px; padding-top: 12px; }
+.plan-guidance summary { color: #254a35; font-weight: 700; cursor: pointer; }
+.plan-actions { display: grid; gap: 8px; margin: 16px 0; }
+.plan-tab:focus-visible, .plan-day:focus-visible, .plan-guidance summary:focus-visible { outline: 3px solid #699b56; outline-offset: 2px; }
+.chat-bubble { font-size: 1rem; line-height: 1.65; white-space: normal; }
+.coach-response p { margin: 0 0 12px; }
+.coach-response p:last-child { margin-bottom: 0; }
+.coach-heading { display: block; font-size: 1.05rem; margin: 12px 0 5px; }
+.coach-list { margin: 6px 0 12px; padding-left: 22px; }
+.coach-list li { margin: 5px 0; }
+@media (max-width: 520px) {
+  .plan-days { gap: 4px; }
+  .plan-day { font-size: .78rem; padding: 9px 0; }
+  .plan-content { padding: 12px; }
+  .plan-item { gap: 7px; flex-wrap: wrap; }
+  .plan-dose { margin-left: auto; }
+  .chat-bubble { max-width: 100%; }
+}
