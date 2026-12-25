@@ -357,8 +357,10 @@
 
   // ---------- Supabase initialization ----------
   function isServiceRoleKey(key) {
+    const raw = String(key || '').trim();
+    if (raw.startsWith('sb_secret_')) return true;
     try {
-      const parts = String(key || '').split('.');
+      const parts = raw.split('.');
       if (parts.length !== 3) return false;
       const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
       return payload && payload.role === 'service_role';
