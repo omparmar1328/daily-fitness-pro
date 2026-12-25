@@ -1,4 +1,4 @@
-const CACHE = 'daily-fitness-shell-v2';
+const CACHE = 'daily-fitness-shell-v3';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'fitness-features.js', 'config.js',
   'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png'];
 const urls = ASSETS.map(path => new URL(path, self.registration.scope).href);

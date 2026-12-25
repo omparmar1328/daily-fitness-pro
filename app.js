@@ -851,6 +851,9 @@
       btn.setAttribute('aria-pressed', String(active));
     });
 
+    const showDashboard = !['profile', 'coach', 'rank'].includes(state.view);
+    $('dashboardHero').classList.toggle('hidden', !showDashboard);
+    $('dashboardCalendar').classList.toggle('hidden', !showDashboard);
     $('todayView').classList.toggle('hidden', state.view !== 'today');
     $('workoutView').classList.toggle('hidden', state.view !== 'work');
     $('nutritionView').classList.toggle('hidden', state.view !== 'food');
@@ -1894,9 +1897,11 @@
           state.selectedChartIdx = -1;
           render();
           loadProgressForm();
+          window.scrollTo({ top: 0, behavior: 'auto' });
           return;
         }
         render();
+        window.scrollTo({ top: 0, behavior: 'auto' });
       };
     });
 

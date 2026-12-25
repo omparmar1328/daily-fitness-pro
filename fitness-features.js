@@ -115,7 +115,10 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     showHistory(); showPlan();
   }
   function drawSplitEditor() {
-    const editor = $('splitEditor'); editor.replaceChildren();
+    const editor = $('splitEditor');
+    const expanded = new Set([...editor.querySelectorAll('details[data-focus-day][open]')].map(d => Number(d.dataset.focusDay)));
+    const selectedCustomDays = new Set([...$('customDays').querySelectorAll('input:checked')].map(x => Number(x.value)));
+    editor.replaceChildren();
     draftDays.forEach((day, i) => {
       const card = element('div', 'split-editor-card');
       const label = element('label', 'field', dayShort[i]);
@@ -129,7 +132,12 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       };
       label.append(select); card.append(label);
       if (day.label !== 'Rest') {
-        card.append(element('small', 'focus-label', 'Extra / focus muscles'));
+        const details = element('details', 'focus-editor');
+        details.dataset.focusDay = i; details.open = expanded.has(i);
+        const summary = element('summary', 'focus-summary');
+        summary.append(element('span', '', 'Extra / focus muscles'),
+          element('span', 'focus-count', (day.extraMuscles || []).length + ' selected'));
+        details.append(summary);
         const chips = element('div', 'muscle-chips');
         Object.keys(muscles).forEach(m => {
           const active = (day.extraMuscles || []).includes(m);
@@ -149,17 +157,20 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
               if (added.length) toast('Added ' + added.join(', ') + ' to ' + dayShort[i]);
             }
             drawSplitEditor();
+            const next = editor.querySelector('[data-focus-day="' + i + '"]');
+            const chip = [...(next?.querySelectorAll('.muscle-chip') || [])].find(b => b.textContent === m);
+            chip?.focus({ preventScroll: true });
           };
           chips.append(btn);
         });
-        card.append(chips);
+        details.append(chips); card.append(details);
       }
       editor.append(card);
     });
     const checks = $('customDays'); checks.replaceChildren(element('span', 'focus-label', 'Add to days'));
     dayShort.forEach((d,i) => {
       const label = element('label', 'check-line');
-      const input = element('input'); input.type = 'checkbox'; input.value = i; input.disabled = draftDays[i].label === 'Rest';
+      const input = element('input'); input.type = 'checkbox'; input.value = i; input.disabled = draftDays[i].label === 'Rest'; input.checked = !input.disabled && selectedCustomDays.has(i);
       label.append(input, document.createTextNode(d)); checks.append(label);
     });
   }

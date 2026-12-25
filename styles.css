@@ -1906,3 +1906,51 @@ textarea { font: inherit; resize: vertical; border: 1px solid #c9d7ca; border-ra
 @keyframes podium-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 .item-check input:checked { animation: check-pop .22s ease; }
 @keyframes check-pop { 50% { transform: scale(1.12); } }
+
+/* Page layout and compact controls */
+.brand, .brand-text, .top-actions { flex-shrink: 0; }
+.brand-text strong, .brand-text small { white-space: nowrap; }
+.top { gap: 8px; }
+.view > .sectionhead:first-child { margin-top: 8px; }
+.focus-editor { border-top: 1px solid #d4dfd1; padding-top: 8px; }
+.focus-summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: #294936; font-size: .9rem; font-weight: 700; list-style: none; }
+.focus-summary::before { content: '›'; font-size: 1.2rem; line-height: 1; transition: transform .15s ease; }
+.focus-editor[open] .focus-summary::before { transform: rotate(90deg); }
+.focus-count { margin-left: auto; border-radius: 999px; padding: 3px 8px; background: #e3ecd9; color: #40583e; font-size: .72rem; }
+.focus-editor .muscle-chips { margin-top: 10px; }
+.quick-prompts { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px 9px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.quick-prompts .metric-pill { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+#chatForm { gap: 10px; }
+#chatInput { scroll-margin-bottom: 100px; }
+.chat-messages { max-height: 42vh; }
+.coach-card { gap: 12px; }
+.focus-summary:focus-visible, .quick-prompts button:focus-visible { outline: 3px solid #699b56; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .top { margin-bottom: 14px; }
+  .brand { gap: 7px; }
+  .brand .logo { width: 34px; height: 34px; border-radius: 10px; }
+  .brand-text strong { font-size: 15px; letter-spacing: -.45px; }
+  .brand-text small { font-size: 9px; letter-spacing: .55px; }
+  .top-actions { gap: 4px; }
+  .top-actions .quiet { padding: 7px 8px; font-size: 12px; }
+  .top-actions .account-btn { padding: 6px 8px; min-height: 32px; font-size: 12px; }
+  .top-actions .account-btn .avatar { display: none; }
+  .coach-hero { padding: 16px 18px; border-radius: 18px; margin-bottom: 10px; }
+  .coach-hero h2 { font-size: 1.65rem; }
+  .coach-hero p { font-size: .9rem; margin-top: 5px; }
+  .coach-card { padding: 14px; gap: 10px; }
+  .chat-messages { max-height: 35vh; }
+  .chat-bubble { padding: 11px 13px; }
+  .quick-prompts .metric-pill { font-size: .8rem; }
+  .sectionhead { margin-bottom: 12px; }
+  .split-editor-card { padding: 12px; }
+}
+@media (max-width: 360px) {
+  .brand-text small { display: none; }
+  .brand .logo { width: 30px; height: 30px; }
+  .top-actions .quiet { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-summary::before { transition: none; }
+}
+.focus-summary::-webkit-details-marker { display: none; }

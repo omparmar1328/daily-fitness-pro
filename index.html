@@ -41,7 +41,7 @@
       </header>
 
       <!-- Hero Summary Card -->
-      <section class="hero" aria-label="Daily progress summary">
+      <section id="dashboardHero" class="hero" aria-label="Daily progress summary">
         <div class="hero-copy">
           <div class="eyebrow" id="heroEyebrow">Daily check-in</div>
           <h1 id="heroTitle">Today</h1>
@@ -64,7 +64,7 @@
       </section>
 
       <!-- Week & Date Navigation -->
-      <section class="calendar-bar" aria-label="Week and day navigation">
+      <section id="dashboardCalendar" class="calendar-bar" aria-label="Week and day navigation">
         <div class="row weeknav">
           <div class="week-meta">
             <strong id="weekLabel">Week 1</strong>
@@ -140,7 +140,7 @@
             <label class="field">Muscle mass (kg, optional)<input type="number" id="fitMuscle" min="1" max="250" step="0.1"></label>
             <label class="field">Waist (cm, optional)<input type="number" id="fitWaist" min="30" max="300" step="0.1"></label>
           </div>
-          <label class="check-line"><input type="checkbox" id="fitLeaderboard"> Join the weekly leaderboard using my display name</label>
+          <label class="check-line"><input type="checkbox" id="fitLeaderboard"> Join the leaderboard using my display name</label>
           <button class="primary" type="submit">Save profile &amp; measurements</button>
           <p id="profileFeedback" class="sub" role="status"></p>
         </form>
@@ -148,7 +148,7 @@
         <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button></div>
       </section>
       <section id="rankView" class="view hidden">
-        <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Weekly leaderboard</h2><p class="sub">Earn 10 points per day with a workout check. Rankings reset Monday UTC.</p></div></div>
+        <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Leaderboard</h2><p class="sub">Compare this week or all time. Weekly rankings reset Monday at 00:00 UTC.</p></div></div>
         <div class="rank-controls card">
           <div id="rankPeriods" class="plan-tabs"></div>
           <div id="rankMetrics" class="metric-pills"></div>
@@ -162,9 +162,9 @@
         <div class="card coach-card">
           <div class="chat-toolbar"><strong>Coach conversation</strong><button type="button" class="mini-btn" id="clearChat">Clear chat</button></div>
           <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
-          <div id="quickPrompts" class="metric-pills"></div>
           <form id="chatForm">
-            <label class="field">Ask your coach<textarea id="chatInput" rows="3" maxlength="2500" placeholder="How should I improve my pull day?"></textarea></label>
+            <label class="field">Ask your coach<textarea id="chatInput" rows="2" maxlength="2500" placeholder="How should I improve my pull day?"></textarea></label>
+            <div id="quickPrompts" class="quick-prompts" aria-label="Suggested questions"></div>
             <label class="field photo-field">Optional physique photo<input type="file" id="chatPhoto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
             <div id="photoPreview" class="hidden photo-preview"><img id="photoThumb" alt="Attached photo preview"><span id="photoSize"></span><button type="button" class="mini-btn" id="removePhoto">Remove</button></div>
             <label class="check-line"><input type="checkbox" id="photoConsent"> I agree to send this photo to Gemini for coaching feedback.</label>
