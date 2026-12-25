@@ -242,7 +242,7 @@
     const out = [];
     for (let i = 0; i < rawSessions.length; i++) {
       const s = rawSessions[i];
-      if (!s || !PLAN_BY_NAME.has(s.exercise) || !validDate(s.date) || !Array.isArray(s.sets) || s.sets.length !== 3) {
+      if (!s || !(typeof s.exercise === 'string' && s.exercise.length > 0 && s.exercise.length <= 80) || !validDate(s.date) || !Array.isArray(s.sets) || s.sets.length !== 3) {
         continue;
       }
       const cleanSets = s.sets.map((z) => ({
@@ -533,7 +533,7 @@
         state.sb.from('daily_checks').select('check_date, category, item_key, completed').eq('user_id', state.user.id),
         state.sb
           .from('workout_sessions')
-          .select('id, training_date, training_day, notes, created_at, working_sets (id, set_number, weight_kg, reps, exercises (name))')
+          .select('id, training_date, training_day, notes, created_at, working_sets (id, set_number, weight_kg, reps, custom_exercise_name, exercises (name))')
           .eq('user_id', state.user.id)
           .order('training_date', { ascending: true })
           .order('created_at', { ascending: true })
@@ -567,7 +567,7 @@
         // Group sets by exercise (supports single or multi-exercise sessions cleanly)
         const byExercise = new Map();
         for (const ws of sets) {
-          const exName = ws.exercises && ws.exercises.name;
+          const exName = ws.exercises?.name || ws.custom_exercise_name;
           if (!exName) continue;
           if (!byExercise.has(exName)) byExercise.set(exName, []);
           byExercise.get(exName).push({
@@ -633,11 +633,12 @@
     if (!state.sb || !state.user) return { ok: false, localOnly: true };
     const okIds = await ensureExerciseIds();
     const exerciseId = state.exerciseIds.get(sessionObj.exercise);
-    if (!okIds || !exerciseId) {
+    const custom = features.findExercise(sessionObj.exercise)?.day === 'Custom';
+    if (!custom && (!okIds || !exerciseId)) {
       return { ok: false, error: 'Exercise catalog unavailable. Did you run supabase/schema.sql?' };
     }
-    const exInfo = PLAN_BY_NAME.get(sessionObj.exercise);
-    const trainingDay = exInfo ? exInfo.day : SPLIT[dayIndexFromDate(sessionObj.date)];
+    const exInfo = features.findExercise(sessionObj.exercise);
+    const trainingDay = exInfo && exInfo.day !== 'Custom' ? exInfo.day : SPLIT[dayIndexFromDate(sessionObj.date)];
 
     const { data: insertedSession, error: sErr } = await state.sb
       .from('workout_sessions')
@@ -656,7 +657,8 @@
 
     const setRows = sessionObj.sets.map((z, idx) => ({
       session_id: insertedSession.id,
-      exercise_id: exerciseId,
+      exercise_id: custom ? null : exerciseId,
+      custom_exercise_name: custom ? sessionObj.exercise : null,
       set_number: idx + 1,
       weight_kg: z.weight,
       reps: z.reps
@@ -865,6 +867,7 @@
     render();
 
     const comp = dayCompletion(dateStr);
+    if (checked && category === 'workout') features.restPrompt();
     if (checked && category === 'workout' && comp.wTotal > 0 && comp.wDone === comp.wTotal) {
       toast('Workout checklist complete! 💪');
     } else if (checked && category === 'nutrition' && comp.fDone === comp.fTotal) {
@@ -898,6 +901,12 @@
     const sub = document.createElement('small');
     sub.textContent = `${ex.muscle} · ${ex.target} reps`;
     text.append(title, sub);
+    const last = state.data.sessions.filter(s => s.exercise === ex.name).sort((a,b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    if (last) {
+      const hint = document.createElement('small'); hint.className = 'lift-hint';
+      hint.textContent = 'Last: ' + formatWeight(last.sets[0].weight) + ' kg × ' + last.sets.map(z => z.reps).join('/');
+      text.append(hint);
+    }
     label.append(box, text);
 
     const side = document.createElement('div');
@@ -1053,6 +1062,8 @@
   function renderWorkoutView() {
     const comp = dayCompletion(state.selectedDate);
     const weekStart = mondayOf(parseDate(state.selectedDate));
+    features.focusBadges(comp.dIdx);
+    features.drawDayEditor(comp.dIdx, state.selectedDate);
     const grid = $('scheduleGrid');
     grid.replaceChildren();
     for (let i = 0; i < 7; i++) {
@@ -1108,21 +1119,18 @@
   // ---------- Progression ----------
   function fillExerciseSelect() {
     const sel = $('exerciseSelect');
-    if (sel.options.length === PLAN.length) {
-      sel.value = state.selectedExercise;
-      return;
-    }
-    sel.replaceChildren();
-    for (const dayName of SPLIT.slice(0, 6)) {
-      const group = document.createElement('optgroup');
-      group.label = dayName;
-      for (const ex of PLAN.filter((x) => x.day === dayName)) {
-        const opt = document.createElement('option');
-        opt.value = ex.name;
-        opt.textContent = ex.name;
-        group.append(opt);
+    const catalog = features.catalog();
+    const signature = catalog.map(x => x.name).join('|');
+    if (sel.dataset.catalog !== signature) {
+      sel.replaceChildren();
+      for (const dayName of [...SPLIT.slice(0, 6), 'Custom']) {
+        const group = document.createElement('optgroup'); group.label = dayName;
+        for (const ex of catalog.filter(x => x.day === dayName)) {
+          const opt = document.createElement('option'); opt.value = ex.name; opt.textContent = ex.name; group.append(opt);
+        }
+        if (group.children.length) sel.append(group);
       }
-      sel.append(group);
+      sel.dataset.catalog = signature;
     }
     sel.value = state.selectedExercise;
   }
@@ -1256,7 +1264,7 @@
   function renderProgressStatsAndHistory() {
     fillExerciseSelect();
     const history = sessionsForSelected();
-    const exInfo = PLAN_BY_NAME.get(state.selectedExercise);
+    const exInfo = features.findExercise(state.selectedExercise);
     const pb = computePersonalBest(history);
     const last = history[history.length - 1];
 
@@ -1654,6 +1662,7 @@
     if (state.view === 'work') renderWorkoutView();
     if (state.view === 'food') renderNutritionView();
     if (state.view === 'progress') renderProgressStatsAndHistory();
+    features.gymRender();
   }
 
   // ---------- Auth Modal ----------
@@ -1800,6 +1809,16 @@
     toast('Logged out');
   }
 
+  function exportCsv() {
+    const rows = [['Date', 'Exercise', 'Set', 'Weight (kg)', 'Reps', 'Notes']];
+    for (const session of state.data.sessions) session.sets.forEach((set, i) =>
+      rows.push([session.date, session.exercise, i + 1, set.weight, set.reps, session.notes || '']));
+    const csv = rows.map(row => row.map(v => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'fitness-sessions-' + stamp(new Date()) + '.csv'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // ---------- Backup & Restore ----------
   function exportBackup() {
     const payload = {
@@ -1903,6 +1922,8 @@
       loadProgressForm();
     };
     $('saveSessionBtn').onclick = handleSaveSession;
+    $('editDay').onclick = () => features.toggleDayEditor(dayIndexFromDate(state.selectedDate), state.selectedDate);
+    $('exportCsv').onclick = exportCsv;
 
     document.querySelectorAll('[data-metric]').forEach((btn) => {
       btn.onclick = () => {
@@ -1974,7 +1995,7 @@
     });
   }
 
-  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $ });
+  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $, askConfirm });
 
   // ---------- Boot ----------
   async function boot() {
@@ -2018,6 +2039,9 @@
   }
 
   async function startApp() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     try { await boot(); }
     catch (err) { console.error('Startup failed:', err); setStatus('warn', 'Could not finish cloud startup'); }
     finally { $('bootLoading').classList.add('hidden'); }

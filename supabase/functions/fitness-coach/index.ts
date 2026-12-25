@@ -26,7 +26,8 @@ the answer when helpful. For plan mode return {"days":[{"label":"Push",
 "exercises":["exact catalog name"]}],"nutrition":"plain text nutrition guidance",
 "nutritionDays":[[{"name":"Breakfast","detail":"food and portion ideas"}]]}.
 Provide exactly seven days Monday through Sunday. Respect the saved weekly
-split and rest days. Use only catalog names, up to 8 exercises per training
+split, rest days and each day’s extraMuscles focus groups. Honor these groups in
+chat suggestions and plan generation. Use only catalog names, up to 10 exercises per training
 day. The app uses 3 sets of 12–15 reps. Include practical food examples and
 reasonable protein guidance based on preferences and weight when available.
 Provide seven nutritionDays arrays, one per day, each with 3–6 meals or habits.

@@ -1846,3 +1846,63 @@ textarea { font: inherit; resize: vertical; border: 1px solid #c9d7ca; border-ra
   .plan-dose { margin-left: auto; }
   .chat-bubble { max-width: 100%; }
 }
+
+/* Weekly split editor and gym-floor tools */
+.split-editor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.split-editor-card, .custom-exercise-box { background: #f6f7f0; border: 1px solid #d4dfd1; border-radius: 15px; padding: 14px; }
+.split-editor-card { display: grid; gap: 9px; align-content: start; }
+.focus-label { color: #405847; font-size: .78rem; font-weight: 700; }
+.muscle-chips, .focus-badges, .metric-pills, .custom-days, .timer-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.muscle-chip, .metric-pill, .timer-actions button {
+  font: inherit; font-size: .83rem; font-weight: 650; border: 1px solid #c6d5c4;
+  border-radius: 999px; background: #fffef9; color: #34513b; padding: 7px 11px; cursor: pointer;
+}
+.muscle-chip.selected, .metric-pill.selected, .timer-actions button:active { background: #23483b; color: #fffef9; border-color: #23483b; }
+.focus-badge, .lift-hint { display: inline-block; color: #31513a; background: #e5efda; border-radius: 8px; padding: 4px 8px; font-size: .78rem; font-weight: 650; }
+.focus-badges { margin: 8px 0; }
+.lift-hint { margin-top: 4px; width: fit-content; }
+.custom-exercise-box summary, .recap-card summary { cursor: pointer; font-weight: 700; color: #23483b; }
+.custom-exercise-box .fields, .custom-days { margin: 12px 0; }
+.edit-exercise-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid #dce5db; }
+.edit-exercise-row strong { flex: 1; min-width: 120px; }
+.edit-exercise-row select { max-width: 100%; min-width: 0; padding: 8px; border: 1px solid #c6d5c4; border-radius: 8px; }
+.gym-tools { display: flex; gap: 8px; margin: 12px 0; }
+.rest-timer { position: sticky; top: 8px; z-index: 12; padding: 14px; border-radius: 16px; background: #23483b; color: #fffef9; box-shadow: 0 8px 22px #18342a30; }
+.timer-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.timer-head output { flex: 1; font-size: 1.55rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.timer-actions button { background: #f0f5e5; }
+.recap-card { margin: 12px 0; }
+.recap-stats, .body-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 8px; margin-top: 12px; }
+.body-stat { display: grid; gap: 4px; background: #edf3e5; border-radius: 12px; padding: 10px; color: #23483b; }
+.body-stat small { color: #48614c; }
+.body-stat strong, .rank-value { font-variant-numeric: tabular-nums; }
+#bodyChart svg { width: 100%; max-height: 210px; margin-top: 8px; }
+.history-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rank-controls { display: grid; gap: 12px; margin-bottom: 12px; }
+.podium { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end; gap: 10px; margin: 12px 0 20px; }
+.podium-card { display: grid; justify-items: center; gap: 5px; text-align: center; padding: 14px 5px; border-radius: 16px; border: 2px solid #b9c3bd; background: #f1f4ed; overflow-wrap: anywhere; }
+.podium-card.place-1 { padding-top: 24px; border-color: #c9a74f; background: #fbf4d9; }
+.podium-card.place-3 { border-color: #ba8863; background: #f7eade; }
+.podium-avatar, .rank-avatar { font-size: 1.5rem; }
+.is-self { border: 2px solid #8db654; border-radius: 12px; background: #eff6de; padding: 10px; }
+.rank-row { gap: 9px; }
+.rank-value { white-space: nowrap; }
+.chat-toolbar, .photo-preview { display: flex; align-items: center; gap: 10px; }
+.chat-toolbar { justify-content: space-between; }
+.photo-preview img { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; }
+.photo-preview span { flex: 1; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .split-editor { grid-template-columns: 1fr; }
+  .podium { gap: 5px; }
+  .podium-card { font-size: .82rem; padding-inline: 3px; }
+  .rest-timer { top: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podium-card, .item-check input, .toast { animation: none !important; }
+}
+.split-pill strong { overflow-wrap: anywhere; }
+.podium-card { animation: podium-enter .35s ease both; }
+@keyframes podium-enter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+.item-check input:checked { animation: check-pop .22s ease; }
+@keyframes check-pop { 50% { transform: scale(1.12); } }

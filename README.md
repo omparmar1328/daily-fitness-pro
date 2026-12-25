@@ -2,6 +2,27 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Training Studio v2
+
+Profile settings now support focus muscles on each training day, custom exercises, an avatar and body measurement trends. Select a muscle to add up to two matching exercises to the draft day. Save the profile to apply the changes. The Workout page offers an edit mode for reordering, removing and adding exercises.
+
+Today and Workout show the last logged lift. The rest timer supports preset durations, pause, extension and reset. The weekly recap includes training, nutrition, volume, personal bests and streaks. Progression exports all sessions as CSV.
+
+The leaderboard supports weekly and all-time views, metric sorting and a podium. Opted-in athletes earn 10 points for a workout day, 15 extra for four workout checks, 10 for four nutrition checks, 25 per three-set session and 20 per consecutive active day after the first. Active days include workout checks and logged sessions. A non-participating member sees their own local summary.
+
+Coach Studio includes quick prompts, photo resizing and a removable preview. The browser retains the latest 40 text messages per account and syncs them through the existing profile settings. Uploaded photos are never saved in chat history. Browsers that cannot decode HEIC can use JPEG, PNG or WebP.
+
+### Update the live project
+
+1. Run the entire `supabase/fitness-update.sql` in the Supabase SQL Editor. The update adds the custom exercise reference and the `fitness_leaderboard_stats` view while retaining the original weekly view. Existing workout rows remain in place.
+2. Deploy the updated `fitness-coach` function with `supabase functions deploy fitness-coach` from the linked project folder. Keep the existing Gemini configuration.
+3. Publish the static files, including `sw.js`, both PNG icons and `manifest.json`, to the existing GitHub Pages branch.
+4. Sign in and verify a custom exercise log, a leaderboard period change and a coach response on the live site.
+
+The service worker caches the static shell for offline use. Navigation and configuration use network-first loading. Other shell assets use stale-while-revalidate. Cloud operations require a connection. Photo decoding depends on browser support.
+
+Run the local catalog and icon checks with `node --test tests/catalog.test.mjs`. The existing coach test command remains available in the verification section below.
+
 ## Athlete Studio update
 
 The profile now tracks dated weight, height, optional muscle mass and waist measurements. Choose a goal, experience level, diet, equipment and a training split for each weekday. The weekly leaderboard is opt-in. Each day with at least one completed workout check earns 10 points. Rankings reset on Monday at 00:00 UTC.

@@ -8,6 +8,7 @@
   <title>Daily Fitness Pro</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -108,6 +109,7 @@
         <div class="sectionhead"><div><div class="eyebrow-dark">Athlete studio</div><h2>Your profile</h2><p class="sub">Set your goals, training week and body measurements.</p></div></div>
         <form id="fitnessProfileForm" class="card feature-form">
           <div class="fields">
+            <label class="field">Avatar<select id="fitAvatar"></select></label>
             <label class="field">Display name for leaderboard<input id="fitNickname" maxlength="32" placeholder="Athlete"></label>
             <label class="field">Training goal<select id="fitGoal"><option>Build muscle</option><option>Get stronger</option><option>Improve fitness</option><option>Maintain fitness</option></select></label>
             <label class="field">Experience<select id="fitExperience"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
@@ -117,6 +119,19 @@
           </div>
           <h3>Weekly training split</h3><p class="sub">Choose how you train each day. Rest days are supported.</p>
           <div id="splitEditor" class="split-editor"></div>
+          <button type="button" class="secondary compact" id="resetSplit">Reset to default PPL</button>
+          <details class="custom-exercise-box">
+            <summary>Add a custom exercise</summary>
+            <div class="fields">
+              <label class="field">Exercise name<input id="customName" maxlength="80" placeholder="Plate-loaded chest press"></label>
+              <label class="field">Muscle group<select id="customMuscle"></select></label>
+              <label class="field">Target<input value="3 × 12–15" readonly></label>
+              <label class="field">Form cue (optional)<input id="customCue" maxlength="250"></label>
+            </div>
+            <div id="customDays" class="custom-days"></div>
+            <button type="button" class="secondary" id="addCustom">Add to draft split</button>
+            <p class="sub" id="customFeedback" role="status"></p>
+          </details>
           <h3>Body measurements</h3>
           <div class="fields">
             <label class="field">Measurement date<input type="date" id="fitDate" required></label>
@@ -129,27 +144,45 @@
           <button class="primary" type="submit">Save profile &amp; measurements</button>
           <p id="profileFeedback" class="sub" role="status"></p>
         </form>
-        <div class="card section-gap"><h3>Measurement history</h3><div id="measurementHistory"></div></div>
+        <div class="card section-gap"><h3>Measurement history</h3><div id="bodyChart"></div><div id="measurementHistory"></div></div>
         <div class="card section-gap"><h3>Personalized plan</h3><div id="savedPlan" class="sub"></div><button type="button" class="secondary" id="generatePlan">Ask AI to build my plan</button></div>
       </section>
       <section id="rankView" class="view hidden">
         <div class="sectionhead"><div><div class="eyebrow-dark">Community</div><h2>Weekly leaderboard</h2><p class="sub">Earn 10 points per day with a workout check. Rankings reset Monday UTC.</p></div></div>
+        <div class="rank-controls card">
+          <div id="rankPeriods" class="plan-tabs"></div>
+          <div id="rankMetrics" class="metric-pills"></div>
+        </div>
         <div id="rankList" class="card" aria-live="polite"></div>
+        <details class="card section-gap"><summary>How points work</summary><p>10 points per workout day, 15 for four workout checks, 10 for four nutrition checks, 25 per three-set session and 20 for each consecutive active day after the first.</p></details>
         <button type="button" class="secondary" id="rankProfile">Edit leaderboard preferences</button>
       </section>
       <section id="coachView" class="view hidden">
         <div class="coach-hero"><div class="eyebrow">Training intelligence</div><h2>Coach Studio</h2><p>Training and nutrition guidance tailored to your profile and logged progress.</p></div>
         <div class="card coach-card">
+          <div class="chat-toolbar"><strong>Coach conversation</strong><button type="button" class="mini-btn" id="clearChat">Clear chat</button></div>
           <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+          <div id="quickPrompts" class="metric-pills"></div>
           <form id="chatForm">
             <label class="field">Ask your coach<textarea id="chatInput" rows="3" maxlength="2500" placeholder="How should I improve my pull day?"></textarea></label>
-            <label class="field photo-field">Optional physique photo<input type="file" id="chatPhoto" accept="image/jpeg,image/png,image/webp"></label>
+            <label class="field photo-field">Optional physique photo<input type="file" id="chatPhoto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
+            <div id="photoPreview" class="hidden photo-preview"><img id="photoThumb" alt="Attached photo preview"><span id="photoSize"></span><button type="button" class="mini-btn" id="removePhoto">Remove</button></div>
             <label class="check-line"><input type="checkbox" id="photoConsent"> I agree to send this photo to Gemini for coaching feedback.</label>
             <button type="submit" class="primary" id="sendChat">Send to coach</button>
           </form>
           <p class="sub">Submitting sends your profile and recent workout logs to Gemini for coaching. Photos are sent only with your consent. Coaching cannot diagnose health conditions.</p>
         </div>
       </section>
+
+      <aside id="restTimer" class="rest-timer hidden" aria-label="Rest timer">
+        <div class="timer-head"><strong>Rest timer</strong><output id="timerDisplay">01:30</output><button type="button" id="closeTimer" class="mini-btn">Close</button></div>
+        <div class="timer-actions">
+          <button type="button" data-seconds="60">60s</button><button type="button" data-seconds="90">90s</button><button type="button" data-seconds="120">120s</button>
+          <button type="button" id="pauseTimer">Pause</button><button type="button" id="extendTimer">+15s</button><button type="button" id="resetTimer">Reset</button>
+        </div>
+      </aside>
+      <div id="gymTools" class="gym-tools"><button type="button" class="mini-btn" id="openTimer">Rest timer</button><button type="button" class="mini-btn" id="timerPrompt" hidden>Start 90s rest?</button></div>
+      <details id="weeklyRecap" class="card recap-card"><summary>This week at a glance</summary><div id="recapStats" class="recap-stats"></div></details>
 
       <!-- View 1: Today Dashboard -->
       <section id="todayView" class="view">
@@ -191,6 +224,9 @@
           </div>
           <span class="badge" id="workBadge">0 / 0</span>
         </div>
+        <div id="workFocus" class="focus-badges"></div>
+        <button type="button" class="secondary compact" id="editDay">Edit day</button>
+        <div id="dayEditor" class="card hidden"></div>
         <div class="progress-line" aria-hidden="true"><div id="workProgressFill"></div></div>
         <div class="list" id="workList"></div>
         <div class="note" id="workNote"></div>
@@ -257,6 +293,7 @@
           </div>
         </div>
 
+        <button type="button" class="secondary compact" id="exportCsv">Export sessions CSV</button>
         <div class="card">
           <div class="fields">
             <label class="field">
