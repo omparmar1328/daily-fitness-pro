@@ -52,3 +52,19 @@ test('falls back on 503/404 and strips markdown fences from JSON', async () => {
     assert.equal(called.length, 2);
   } finally { globalThis.fetch = original; }
 });
+
+test('food analysis sends catalog and photo without the athlete profile', async () => {
+  const original=globalThis.fetch;
+  try {
+    globalThis.fetch=async (_,options)=>{
+      const body=JSON.parse(options.body), input=JSON.parse(body.contents[0].parts[0].text);
+      assert.equal(input.foodCatalog[0].code,'ASC001');
+      assert.equal(input.context,undefined);
+      assert.equal(body.contents[0].parts[1].inlineData.mimeType,'image/jpeg');
+      return Response.json({candidates:[{content:{parts:[{text:'{"items":[{"name":"Chai","referenceCode":"ASC001","grams":150}]}' }]}}]});
+    };
+    assert.equal((await handler(request({mode:'food',message:'Identify',foodCatalog:[{code:'ASC001',name:'Chai'}],
+      image:{mimeType:'image/jpeg',data:'YWJj'}}))).status,200);
+    assert.equal((await handler(request({mode:'food',message:'Identify'}))).status,400);
+  } finally {globalThis.fetch=original;}
+});

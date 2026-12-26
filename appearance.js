@@ -1,6 +1,15 @@
 (function () {
   const key = 'fitness-theme', media = matchMedia('(prefers-color-scheme: dark)');
   const select = document.getElementById('themeSelect');
+  const textSize = document.getElementById('textScaleSelect');
+  let size = 'normal';
+  try { size = localStorage.getItem('fitness-text-size') || 'normal'; } catch {}
+  if (!['normal','large','extra'].includes(size)) size = 'normal';
+  document.documentElement.dataset.textSize = size; textSize.value = size;
+  textSize.addEventListener('change', () => {
+    document.documentElement.dataset.textSize = textSize.value;
+    try { localStorage.setItem('fitness-text-size', textSize.value); } catch {}
+  });
   let transitionTimer;
   let preference = 'system';
   try { preference = localStorage.getItem(key) || 'system'; } catch {}

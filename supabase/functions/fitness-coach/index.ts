@@ -33,6 +33,19 @@ reasonable protein guidance based on preferences and weight when available.
 Provide seven nutritionDays arrays, one per day, each with 3–6 meals or habits.
 Respect dietary restrictions and allergies in the saved profile.`;
 
+const foodSystem = `Identify visible foods in a meal photo, with particular care for
+Indian dishes and regional variations. Return JSON only in this form
+{"items":[{"name":"dish name","referenceCode":"catalog code or empty string",
+"grams":150,"notes":"visible clues, uncertainty and ingredients to confirm",
+"per100":{"calories":120,"protein":4,"carbs":18,"fat":3}}]}.
+Use a referenceCode only when the provided catalog entry matches the prepared
+dish. Never treat raw and cooked foods as interchangeable. If uncertain, leave
+the code empty. Estimate edible grams conservatively and explain uncertainty.
+For unmatched dishes, give approximate per-100-g values only when reasonably
+possible; otherwise omit per100 so the user can enter values. Mention hidden
+oil, ghee, sugar and mixed ingredients where relevant. Do not claim exact
+nutrition from a photo. Return at most eight distinct dishes.`;
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
@@ -42,8 +55,9 @@ Deno.serve(async (req: Request) => {
     const raw = await req.text();
     if (raw.length > 6000000) return reply({ error: "Request is too large." }, 413);
     const input = JSON.parse(raw);
-    if (!["chat", "plan"].includes(input.mode) || typeof input.message !== "string")
+    if (!["chat", "plan", "food"].includes(input.mode) || typeof input.message !== "string")
       return reply({ error: "Invalid request." }, 400);
+    if (input.mode === "food" && !input.image) return reply({ error: "A meal photo is required." }, 400);
     const catalog = Array.isArray(input.context?.catalog)
       ? input.context.catalog.filter((x: unknown) => typeof x === "string").slice(0, 150) : [];
     const context = {
@@ -52,8 +66,11 @@ Deno.serve(async (req: Request) => {
       recentChecks: Array.isArray(input.context?.recentChecks) ? input.context.recentChecks.slice(-100) : [],
       catalog,
     };
+    const foodCatalog = input.mode === "food" && Array.isArray(input.foodCatalog)
+      ? input.foodCatalog.filter((f: {code?: unknown; name?: unknown}) => f && typeof f.code === "string" && typeof f.name === "string")
+        .slice(0, 1100).map((f: {code: string; name: string}) => ({code:f.code.slice(0,40),name:f.name.slice(0,150)})) : [];
     const parts: Record<string, unknown>[] = [{
-      text: JSON.stringify({
+      text: JSON.stringify(input.mode === "food" ? {message:input.message.slice(0,2500),foodCatalog} : {
         mode: input.mode, message: input.message.slice(0, 2500), context,
         history: Array.isArray(input.history) ? input.history.slice(-8) : [],
       }),
@@ -65,10 +82,11 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "Invalid photo." }, 400);
       parts.push({ inlineData: { mimeType, data } });
     }
-    const primaryModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
+    const primaryModel = (input.mode === "food" && Deno.env.get("GEMINI_FOOD_MODEL")) ||
+      Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
     const models = [...new Set([primaryModel, "gemini-flash-lite-latest", "gemini-3.5-flash"])];
     const requestBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
+      systemInstruction: { parts: [{ text: input.mode === "food" ? foodSystem : system }] },
       contents: [{ role: "user", parts }],
       generationConfig: { responseMimeType: "application/json" },
     });

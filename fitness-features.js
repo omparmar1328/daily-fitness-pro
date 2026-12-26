@@ -12,7 +12,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   const labels = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Rest'];
   const blank = () => ({ nickname: '', goal: 'Build muscle', experience: 'Beginner', diet: '', equipment: '', notes: '', leaderboard: false, measurements: [], days: null, nutrition: '', nutritionDays: null, customExercises: [], avatar: '💪', avatarConfig: portraits.normalize(), profilePhoto: '', sharePhoto: false, chatMessages: [] });
   let userId = null, profile = blank(), chat = [], pending = false, rankRequest = 0, failedRequest = null;
-  let draftDays = null, draftCustom = [], editingDay = false, editingDate = null, nutritionStudio = null;
+  let draftDays = null, draftCustom = [], editingDay = false, editingDate = null, nutritionStudio = null, premiumStudio = null;
   const key = () => 'daily-fitness-profile-v1:' + (userId || 'guest');
   function read() {
     try { return { ...blank(), ...JSON.parse(localStorage.getItem(key()) || '{}') }; }
@@ -654,8 +654,8 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     el.scrollTop = el.scrollHeight;
   }
   function context() {
-    const { chatMessages, chatUpdatedAt, profilePhoto, sharePhoto, avatarConfig, avatar, ...coachProfile } = profile;
-    return { profile: { ...coachProfile, measurements: profile.measurements.slice(-12), days: days() },
+    const { chatMessages, chatUpdatedAt, profilePhoto, sharePhoto, avatarConfig, avatar, premium, ...coachProfile } = profile;
+    return { profile: { ...coachProfile, recovery: (premium?.recovery || []).slice(-7), measurements: profile.measurements.slice(-12), days: days() },
       recentSessions: state.data.sessions.slice(-30).map(s => ({ date: s.date, exercise: s.exercise, sets: s.sets })),
       recentChecks: Object.keys(state.data.checks).slice(-100), catalog: [...names.keys()] };
   }
@@ -776,6 +776,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     next.nutritionDays = validMeals(raw.nutritionDays);
     next.nutritionTargets = window.FitnessNutrition.targets(raw.nutritionTargets);
     next.nutritionNotes = typeof raw.nutritionNotes === 'string' ? raw.nutritionNotes.slice(0,500) : '';
+    next.premium = window.FitnessPremiumCore.restore(raw.premium);
     await saveProfile(next);
   }
   let sessionDraft = null, sessionDraftKey = '', sessionReturn = 'work';
@@ -842,6 +843,13 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       element('h3', 'session-exercise-title', ex.name), element('p', 'sub', ex.muscle + ' · ' + ex.target));
     const cue = element('details', 'plan-guidance'); cue.append(element('summary', '', 'Form cue'), element('p', '', ex.cue));
     card.append(cue);
+    if (premiumStudio) {
+      const advice = premiumStudio.advice(ex.name);
+      const hint = element('div','nutrition-edit-card');
+      hint.append(element('strong','','Coach suggestion'),element('p','sub',advice.text));
+      if(advice.suggestedWeight != null) hint.append(element('p','sub','Starting reference · '+advice.suggestedWeight+' kg · '+advice.reps+' reps'));
+      card.append(hint);
+    }
     if (entry.logged) card.append(element('p', 'focus-badge', '✓ Logged'));
     entry.sets.forEach((set,i) => {
       const row = element('div', 'guided-set' + (set.done ? ' is-done' : ''));
@@ -1021,6 +1029,8 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   function bind() {
     bindTimer(); bindCoachTools(); loadChat();
+    premiumStudio = window.createPremiumStudio({$, state, stamp, getProfile:() => profile, saveProfile, toast,
+      catalog, openView:open, dayShort});
     nutritionStudio = window.FitnessNutrition.init({$, dayShort, getProfile:() => profile, saveProfile, toast,
       getMeals:i => profile.nutritionDays?.[i]
         ? profile.nutritionDays[i].map(m => ({...m, title:m.name, desc:m.detail, key:m.key || 'Plan: ' + m.name}))
@@ -1092,5 +1102,5 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
       await sendCoachRequest(message, image);
     };
   }
-  return { renderIdentity, renderOverview, openSession, exitSession, renderSession, bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
+  return { renderPremium:() => premiumStudio?.render(), celebrate:() => premiumStudio?.celebrate(), renderIdentity, renderOverview, openSession, exitSession, renderSession, bind, enter, open, switchUser, receiveProfile, dayExercises, dayLabel, meals, needsProfile, renderNutrition, backupProfile, restoreProfile, catalog, findExercise, focus, focusBadges, drawDayEditor, toggleDayEditor, restPrompt, gymRender };
 };

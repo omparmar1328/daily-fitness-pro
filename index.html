@@ -119,6 +119,7 @@
       </div>
 
       <section id="profileView" class="view hidden">
+        <div class="card premium-panel"><label class="field">Text size<select id="textScaleSelect"><option value="normal">Standard</option><option value="large">Large</option><option value="extra">Extra large</option></select></label><p class="sub">Text size is saved on this device.</p></div>
         <div class="sectionhead"><div><div class="eyebrow-dark">Athlete studio</div><h2>Your profile</h2><p class="sub">Set your goals, training week and body measurements.</p></div></div>
         <form id="fitnessProfileForm" class="card feature-form">
           <section class="avatar-studio" aria-label="Avatar studio">
@@ -215,6 +216,7 @@
 
       <!-- View 1: Today Dashboard -->
       <section id="todayView" class="view">
+        <section id="premiumDashboard" class="premium-dashboard" aria-label="Personal dashboard"></section>
         <div class="sectionhead">
           <div>
             <h2 id="todayWorkTitle">Today's workout</h2>
@@ -247,6 +249,7 @@
         <div class="card session-card" id="sessionCard"></div>
       </section>
       <section id="workoutView" class="view hidden">
+        <div class="premium-actions"><button type="button" class="secondary compact" id="openSmartCoach">Smart workout coach</button><button type="button" class="secondary compact" id="openExerciseLibrary">Exercise library</button></div>
         <div class="schedule-card">
           <div class="schedule-head">
             <span class="eyebrow-dark">Weekly split</span>
@@ -273,6 +276,7 @@
 
       <!-- View 3: Nutrition Page -->
       <section id="nutritionView" class="view hidden">
+        <div id="nutritionDiaryPanel" class="card premium-panel"></div>
         <div class="nutrition-studio-bar">
           <div><div class="eyebrow-dark">Nutrition studio</div><strong>Your meal schedule</strong><p class="sub">Edit meals, portions, habits and daily targets.</p></div>
           <button type="button" class="secondary compact" id="editNutrition">Customize plan</button>
@@ -543,6 +547,10 @@
   <!-- Toast -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <dialog id="premiumDialog" class="nutrition-dialog premium-dialog" aria-labelledby="premiumDialogTitle">
+    <div class="sectionhead"><div><div class="eyebrow-dark" id="premiumKicker">Fitness studio</div><h2 id="premiumDialogTitle">Fitness studio</h2></div><button type="button" class="mini-btn" id="closePremiumDialog">Close</button></div>
+    <div id="premiumDialogBody"></div>
+  </dialog>
   <dialog id="nutritionDialog" class="nutrition-dialog" aria-labelledby="nutritionDialogTitle">
     <form id="nutritionEditorForm">
       <div class="sectionhead"><div><div class="eyebrow-dark">Nutrition studio</div><h2 id="nutritionDialogTitle">Customize your plan</h2></div><button type="button" class="mini-btn" id="closeNutritionEditor">Close</button></div>
@@ -568,6 +576,10 @@
   <script src="sync-queue.js" defer></script>
   <script src="avatar-studio.js" defer></script>
   <script src="nutrition-studio.js" defer></script>
+  <script src="indb-foods.js" defer></script>
+  <script src="premium-core.js" defer></script>
+  <script src="exercise-motion.js" defer></script>
+  <script src="premium-studio.js" defer></script>
   <script src="appearance.js" defer></script>
   <script src="fitness-features.js" defer></script>
   <script src="app.js" defer></script>

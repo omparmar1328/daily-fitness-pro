@@ -2,6 +2,24 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Fitness workspace
+
+Today includes rearrangeable dashboard cards and quick food, photo and recovery logging. Show all cards to open the weekly report, personal challenges, progress dashboard, smart workout coach and exercise library. Workout also provides direct access to the coach and library. Profile includes a text-size control.
+
+The workout coach uses the last three-set log and the latest daily recovery check-in to suggest a starting load. Suggestions are estimates and should be adjusted to available equipment and comfortable technique. Exercise animations illustrate simplified movement patterns. Custom exercises without a recognized pattern retain their written cues.
+
+The food diary calculates nutrients from portion weight and per-100-g values. Its Indian recipe reference is the [Anuvaad Indian Nutrient Databank](https://www.anuvaad.org.in/indian-nutrient-databank/) workbook, version 2024.11. The compact catalog contains 1,014 entries. To regenerate it from the downloaded workbook, run `python3 scripts/import-indb.py /path/to/Anuvaad_INDB_2024.11.xlsx`.
+
+Photo scanning sends a resized image to Gemini after consent. It suggests dishes and portion weights for review. Choose the matching prepared recipe, correct the weight, and account for oil, ghee and other hidden ingredients. A photo cannot establish exact calories or nutrients. Manual catalog and custom-food logging work without Gemini.
+
+### Publish this update
+
+1. Publish all changed static files to GitHub Pages.
+2. Redeploy the Edge Function with `supabase functions deploy fitness-coach` from the linked project. The existing `GEMINI_API_KEY` is used. Optionally set `GEMINI_FOOD_MODEL` to an image-capable Gemini model to use for meal analysis.
+3. Sign in and test a photo scan and a saved diary entry on the live site. The new features use existing profile settings and require no new SQL migration.
+
+Run `node --test tests/*.test.mjs` to check the local calculations, catalog and mocked coach responses.
+
 ## Appearance and Nutrition Studio
 
 Choose System, Light or Dark in the header. The browser remembers the choice. Navigation, dialogs and plan changes use subtle animations that respect the device's reduced-motion preference.

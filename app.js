@@ -1612,6 +1612,9 @@
   }
 
   async function recordSession(exercise, date, sets, notes = '') {
+    const previous = state.data.sessions.filter(s => s.exercise === exercise && s.date <= date);
+    const best = previous.length ? Math.max(...previous.flatMap(s => s.sets.map(z => z.weight))) : null;
+    const newBest = best !== null && Math.max(...sets.map(z => z.weight)) > best;
     const owner = state.user?.id;
     const session = { id: owner ? cloudId() : uid(), exercise, date, sets, notes,
       createdAt: new Date().toISOString(), source: owner ? 'pending' : 'local' };
@@ -1628,6 +1631,7 @@
       if (!persistActive()) { state.data.sessions.pop(); toast('Storage unavailable. Export a backup.'); return false; }
       toast('New session added to history');
     }
+    if (newBest) features.celebrate();
     return true;
   }
 
@@ -1714,6 +1718,7 @@
     renderHeaderAndAccount();
     renderHeroAndCalendar();
     renderNav();
+    features.renderPremium();
     if (state.view === 'today') renderTodayView();
     if (state.view === 'work') renderWorkoutView();
     if (state.view === 'food') renderNutritionView();
