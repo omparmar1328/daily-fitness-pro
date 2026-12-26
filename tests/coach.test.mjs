@@ -61,10 +61,26 @@ test('food analysis sends catalog and photo without the athlete profile', async 
       assert.equal(input.foodCatalog[0].code,'ASC001');
       assert.equal(input.context,undefined);
       assert.equal(body.contents[0].parts[1].inlineData.mimeType,'image/jpeg');
-      return Response.json({candidates:[{content:{parts:[{text:'{"items":[{"name":"Chai","referenceCode":"ASC001","grams":150}]}' }]}}]});
+      return Response.json({candidates:[{content:{parts:[{text:'{"hasFood":true,"items":[{"name":"Chai","referenceCode":"ASC001","grams":150}]}' }]}}]});
     };
     assert.equal((await handler(request({mode:'food',message:'Identify',foodCatalog:[{code:'ASC001',name:'Chai'}],
       image:{mimeType:'image/jpeg',data:'YWJj'}}))).status,200);
     assert.equal((await handler(request({mode:'food',message:'Identify'}))).status,400);
+  } finally {globalThis.fetch=original;}
+});
+
+test('food analysis discards non-food and contradictory detections', async () => {
+  const original=globalThis.fetch;
+  try {
+    for (const output of [
+      {hasFood:false,items:[{name:'MacBook Air',grams:1250}]},
+      {items:[{name:'MacBook Air',grams:1250}]},
+      {hasFood:true,items:[{name:'MacBook Air',grams:1250,notes:'No food items visible'}]},
+      {hasFood:true,items:[{name:'Dish',grams:0}]}
+    ]) {
+      globalThis.fetch=async()=>Response.json({candidates:[{content:{parts:[{text:JSON.stringify(output)}]}}]});
+      const response=await handler(request({mode:'food',message:'Identify',image:{mimeType:'image/jpeg',data:'YWJj'}}));
+      assert.deepEqual(await response.json(),{hasFood:false,items:[]});
+    }
   } finally {globalThis.fetch=original;}
 });

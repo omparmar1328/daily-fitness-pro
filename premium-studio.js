@@ -136,6 +136,8 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
         const data=canvas.toDataURL('image/jpeg',.75).split(',')[1];
         const result=await state.sb.functions.invoke('fitness-coach',{body:{mode:'food',message:'Identify visible dishes and estimate edible portion grams.',image:{mimeType:'image/jpeg',data},foodCatalog:foods.map(f=>({code:f.code,name:f.name}))}});
         if(result.error)throw new Error('Photo analysis unavailable. Check the deployed coach function or try later.');
+        if(typeof result.data?.hasFood!=='boolean')throw new Error('The coach function needs updating. Redeploy fitness-coach and try again.');
+        if(!result.data.hasFood)throw new Error('No clear food detected. Select a photo of your meal and try again.');
         const items=Array.isArray(result.data?.items)?result.data.items.slice(0,8):[];
         if(!items.length)throw new Error('No dishes identified. Try a clearer photo or add food manually.');
         if(dialog.open&&version===dialogVersion)photoReview(items);
@@ -159,7 +161,7 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
       core.nutrients.forEach(k=>{
         const f=field(labels[k]+' / 100 g','number','',{min:0,max:k==='calories'?1000:100000,step:'any'});inputs[k]=f.input;vals.append(f.wrap);
       });
-      function populate(){const f=byCode.get(refSelect.value)||item.per100||{};core.nutrients.forEach(k=>{inputs[k].value=f[k]??'';});}
+      function populate(){const f=byCode.get(refSelect.value)||item.per100||{};const valid=['calories','protein','carbs','fat'].some(k=>Number(f[k])>0);core.nutrients.forEach(k=>{inputs[k].value=valid?(f[k]??''):'';});}
       refSelect.onchange=populate;populate();
       const detailsBox=el('details','nutrition-macros');detailsBox.append(el('summary','','Review or edit nutrient values'),vals);
       card.append(include,name,details,refLabel,g.wrap,detailsBox);form.append(card);
@@ -171,7 +173,7 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
       for(const r of rows){
         if(!r.check.checked)continue;
         const per100={};core.nutrients.forEach(k=>{if(r.inputs[k].value!=='')per100[k]=Number(r.inputs[k].value);});
-        if(['calories','protein','carbs','fat'].some(k=>!Number.isFinite(per100[k])||per100[k]<0)){status(feedback,'Choose a recipe or enter all four main nutrients for every included dish.');return;}
+        if(['calories','protein','carbs','fat'].some(k=>!Number.isFinite(per100[k])||per100[k]<0)||!['calories','protein','carbs','fat'].some(k=>per100[k]>0)){status(feedback,'Choose a recipe or enter valid nutrient values for every included dish.');return;}
         const f=byCode.get(r.refSelect.value), grams=Number(r.g.value);
         entries.push({id:crypto.randomUUID(),date:date.input.value,meal:meal.input.value,name:f?.name||String(r.item.name||'Dish').slice(0,100),code:f?.code||'',grams,per100,nutrients:core.scale(per100,grams)});
       }

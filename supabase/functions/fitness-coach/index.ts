@@ -34,8 +34,12 @@ Provide seven nutritionDays arrays, one per day, each with 3–6 meals or habits
 Respect dietary restrictions and allergies in the saved profile.`;
 
 const foodSystem = `Identify visible foods in a meal photo, with particular care for
-Indian dishes and regional variations. Return JSON only in this form
-{"items":[{"name":"dish name","referenceCode":"catalog code or empty string",
+Indian dishes and regional variations. First decide whether edible food is clearly
+visible. For non-food photos (such as laptops, people, documents or furniture),
+or when no food can be identified, return {"hasFood":false,"items":[]}.
+Never assign nutrition or portions to non-food objects. For food, return JSON only
+in this form
+{"hasFood":true,"items":[{"name":"dish name","referenceCode":"catalog code or empty string",
 "grams":150,"notes":"visible clues, uncertainty and ingredients to confirm",
 "per100":{"calories":120,"protein":4,"carbs":18,"fat":3}}]}.
 Use a referenceCode only when the provided catalog entry matches the prepared
@@ -115,7 +119,28 @@ Deno.serve(async (req: Request) => {
       .map((p: { text?: string }) => p.text || "").join("").trim();
     if (!text) return reply({ error: "The coach returned no response. Try again." }, 502);
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    return reply(JSON.parse(text));
+    const parsed = JSON.parse(text);
+    if (input.mode === "food") {
+      if (parsed?.hasFood !== true || !Array.isArray(parsed.items))
+        return reply({ hasFood: false, items: [] });
+      const codes = new Set(foodCatalog.map((f: {code: string}) => f.code));
+      const items = parsed.items.slice(0, 8).filter((item: any) =>
+        item && typeof item.name === "string" && item.name.trim() &&
+        !(typeof item.notes === "string" && /\b(?:no (?:clear |visible |identifiable )?(?:food|meal)(?:\s+(?:is |are )?(?:visible|present|detected|identified))?|non[- ]food)\b/i.test(item.notes)) &&
+        typeof item.grams === "number" && Number.isFinite(item.grams) && item.grams > 0 && item.grams <= 10000
+      ).map((item: any) => {
+        const values = item.per100;
+        const keys = ["calories", "protein", "carbs", "fat"];
+        const valid = values && keys.every(k => typeof values[k] === "number" && Number.isFinite(values[k]) && values[k] >= 0) &&
+          keys.some(k => values[k] > 0);
+        return { name: item.name.trim().slice(0, 100), grams: item.grams,
+          referenceCode: codes.has(item.referenceCode) ? item.referenceCode : "",
+          notes: typeof item.notes === "string" ? item.notes.slice(0, 300) : "",
+          ...(valid ? { per100: Object.fromEntries(keys.map(k => [k, values[k]])) } : {}) };
+      });
+      return reply({ hasFood: items.length > 0, items });
+    }
+    return reply(parsed);
   } catch {
     return reply({ error: "The coach could not complete the request. Try again." }, 502);
   }
