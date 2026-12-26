@@ -14,6 +14,16 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
   const selected=()=>state.selectedDate||today();
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   const button=(text,fn,cls='mini-btn')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;};
+  const tilePaths={nutrition:'M12 3c4 0 7 3 7 7s-3 8-7 11c-4-3-7-7-7-11s3-7 7-7z M12 10v11',
+    recovery:'M3 12h4l3-7 4 14 3-7h4',challenges:'M8 3h8v7a4 4 0 0 1-8 0z M8 5H4v3c0 3 2 4 4 4m8-7h4v3c0 3-2 4-4 4m-4 2v5m-4 2h8',
+    progress:'M4 19h16 M5 15l4-4 4 3 6-7',report:'M6 3h9l4 4v14H6z M9 11h7m-7 4h7',
+    coach:'M4 4h16v12H9l-5 4z M8 9h8m-8 3h5',library:'M6 7v10m12-10v10M3 10v4m18-4v4M6 12h12'};
+  function tileIcon(key){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',tilePaths[key]||'');
+    svg.append(path);const box=el('span','premium-tile-icon');box.append(svg);return box;
+  }
   function field(label,type,value='',opts={}) {
     const wrap=el('label','field',label), input=el('input');input.type=type;input.value=value??'';
     Object.entries(opts).forEach(([k,v])=>{if(k in input)input[k]=v;else input.setAttribute(k,v);});
@@ -336,8 +346,9 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     const root=$('premiumDashboard');root.replaceChildren();
     const head=el('div','sectionhead'), copy=el('div');copy.append(el('div','eyebrow-dark','Personal workspace'),el('h2','','Your dashboard'));
     head.append(copy,button(editingOrder?'Done':'Arrange cards',()=>{editingOrder=!editingOrder;render();}));root.append(head);
-    const quick=el('div','premium-actions');
-    quick.append(button('Log food',()=>foodEditor(),'secondary compact'),button('Scan meal',photoEditor,'secondary compact'),button('Check recovery',recoveryEditor,'secondary compact'));root.append(quick);
+    const quick=$('dashboardQuickActions');quick.replaceChildren();
+    quick.append(button('Scan meal',photoEditor,'primary compact'),button('Log food',()=>foodEditor(),'secondary compact'),
+      button('Check recovery',recoveryEditor,'secondary compact'),button('Rest timer',()=>$('openTimer').click(),'secondary compact'));
     const grid=el('div','premium-grid');
     const w=weekData(), r=recovery().find(x=>x.date===today()), score=core.readiness(r);
     const descriptions={
@@ -349,8 +360,9 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     const keys=cardOrder();
     keys.forEach((key,i)=>{
       if(!editingOrder&&!showAll&&i>=4)return;
-      const card=el('div','premium-tile'), btn=button(cardNames[key],actions[key],'premium-tile-link');
-      btn.append(el('small','',descriptions[key]));card.append(btn);
+      const card=el('div','premium-tile'), btn=button('',actions[key],'premium-tile-link');
+      const text=el('span','premium-tile-copy');text.append(el('strong','',cardNames[key]),el('small','',descriptions[key]));
+      btn.append(tileIcon(key),text);card.append(btn);
       if(editingOrder){
         const controls=el('div','premium-actions');
         [-1,1].forEach(delta=>{const b=button(delta<0?'Move up':'Move down',async()=>{

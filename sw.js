@@ -1,4 +1,4 @@
-const CACHE = 'daily-fitness-shell-v8';
+const CACHE = 'daily-fitness-shell-v9';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'fitness-features.js', 'config.js',
   'sync-queue.js', 'avatar-studio.js', 'nutrition-studio.js', 'appearance.js', 'indb-foods.js',
   'premium-core.js', 'premium-studio.js', 'exercise-motion.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png'];

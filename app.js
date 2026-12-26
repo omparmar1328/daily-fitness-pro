@@ -903,6 +903,10 @@
   }
 
   function renderNav() {
+    const pageNames = {today:'Overview',work:'Workout',food:'Nutrition',progress:'Progress',rank:'Leaderboard',coach:'AI Coach',profile:'Profile',session:'Workout session'};
+    $('workspacePage').textContent = pageNames[state.view] || 'Overview';
+    $('mobileWorkspacePage').textContent = pageNames[state.view] || 'Overview';
+    document.documentElement.dataset.page = state.view;
     document.querySelectorAll('[data-view]').forEach((btn) => {
       const active = btn.dataset.view === state.view || (state.view === 'session' && btn.dataset.view === 'work');
       btn.classList.toggle('active', active);
@@ -910,7 +914,7 @@
     });
 
     const showDashboard = !['profile', 'coach', 'rank', 'session'].includes(state.view);
-    $('dashboardHero').classList.toggle('hidden', !showDashboard);
+    $('dashboardHero').classList.toggle('hidden', state.view !== 'today');
     $('dashboardCalendar').classList.toggle('hidden', !showDashboard);
     $('sessionView').classList.toggle('hidden', state.view !== 'session');
     $('todayView').classList.toggle('hidden', state.view !== 'today');

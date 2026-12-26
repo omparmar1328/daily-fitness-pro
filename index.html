@@ -26,8 +26,22 @@
   </div>
   <div class="app">
     <main class="shell">
+      <aside class="app-sidebar" aria-label="Workspace sidebar">
+        <div class="sidebar-brand"><img src="favicon.svg" alt="" width="42" height="42"><div><strong>Daily Fitness</strong><small>PRO WORKSPACE</small></div></div>
+        <div class="sidebar-label">Workspace</div>
+        <nav class="tabs" aria-label="Main navigation">
+          <button type="button" class="tab" data-view="today"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Overview</span></button>
+          <button type="button" class="tab" data-view="work"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg><span>Workout</span></button>
+          <button type="button" class="tab" data-view="food"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4 0 7 3.2 7 7.5 0 4.8-3 8.5-7 10.5-4-2-7-5.7-7-10.5C5 6.2 8 3 12 3z"/><path d="M12 10v11"/></svg><span>Nutrition</span></button>
+          <button type="button" class="tab" data-view="progress"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 4 3 6-7"/></svg><span>Progress</span></button>
+          <button type="button" class="tab" data-view="rank"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8v7a4 4 0 0 1-8 0zM8 5H4v3c0 3 2 4 4 4m8-7h4v3c0 3-2 4-4 4m-4 2v5m-4 2h8"/></svg><span>Leaderboard</span></button>
+          <button type="button" class="tab" data-view="coach"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H9l-5 4zM8 9h8m-8 3h5"/></svg><span>AI Coach</span></button>
+        </nav>
+        <div class="sidebar-foot"><span class="sidebar-mark" aria-hidden="true">✦</span><div><strong>Daily Fitness Pro</strong><small>Training workspace</small></div></div>
+      </aside>
       <!-- Top Bar -->
       <header class="top">
+        <div class="workspace-heading"><span>Workspace</span><strong id="workspacePage">Overview</strong></div>
         <div class="brand">
           <span class="logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M7 15v10m5-14v18m16-18v18m5-14v10M12 20h16" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
           <div class="brand-text">
@@ -47,6 +61,7 @@
           </button>
         </div>
       </header>
+      <div class="mobile-page-heading" aria-hidden="true"><span>Workspace</span><strong id="mobileWorkspacePage">Overview</strong></div>
 
       <div id="syncBanner" class="sync-banner hidden" role="status">
         <div><strong>Changes waiting to sync</strong><p id="syncBannerText"></p></div>
@@ -95,16 +110,6 @@
         </div>
         <div class="days" id="days"></div>
       </section>
-
-      <!-- Desktop Tabs (Mobile uses sticky bottom bar) -->
-      <nav class="tabs" aria-label="Main navigation">
-        <button type="button" class="tab" data-view="today">Today</button>
-        <button type="button" class="tab" data-view="work">Workout</button>
-        <button type="button" class="tab" data-view="food">Nutrition</button>
-        <button type="button" class="tab" data-view="progress">Progression</button>
-        <button type="button" class="tab" data-view="rank">Leaderboard</button>
-        <button type="button" class="tab" data-view="coach">AI Coach</button>
-      </nav>
 
       <!-- Optional banner to import offline local records after signing in -->
       <div class="import-banner hidden" id="importBanner" role="region" aria-label="Import local records">
@@ -212,11 +217,12 @@
         </div>
       </aside>
       <div id="gymTools" class="gym-tools"><button type="button" class="mini-btn" id="openTimer">Rest timer</button><button type="button" class="mini-btn" id="timerPrompt" hidden>Start 90s rest?</button></div>
-      <details id="weeklyRecap" class="card recap-card"><summary>This week at a glance</summary><div id="recapStats" class="recap-stats"></div></details>
 
       <!-- View 1: Today Dashboard -->
       <section id="todayView" class="view">
-        <section id="premiumDashboard" class="premium-dashboard" aria-label="Personal dashboard"></section>
+        <div id="dashboardQuickActions" class="dashboard-quick-actions" aria-label="Quick actions"></div>
+        <div class="dashboard-task-grid">
+        <section class="dashboard-task">
         <div class="sectionhead">
           <div>
             <h2 id="todayWorkTitle">Today's workout</h2>
@@ -224,10 +230,12 @@
           </div>
           <span class="badge" id="todayWorkBadge">0 / 0</span>
         </div>
-        <div class="list" id="todayWorkList"></div>
         <button type="button" class="primary compact" id="startTodaySession">Start guided workout</button>
+        <div class="list" id="todayWorkList"></div>
         <div class="inline-action" id="todayWorkAction"></div>
 
+        </section>
+        <section class="dashboard-task">
         <div class="sectionhead section-gap">
           <div>
             <h2>Nutrition checklist</h2>
@@ -237,6 +245,9 @@
         </div>
         <div class="list" id="todayFoodList"></div>
         <div class="note" id="todayNote"></div>
+        </section>
+        </div>
+        <section id="premiumDashboard" class="premium-dashboard" aria-label="Personal dashboard"></section>
       </section>
 
       <!-- View 2: Workout Page -->
@@ -416,6 +427,7 @@
       </section>
 
       <!-- Footer -->
+      <details id="weeklyRecap" class="card recap-card"><summary>This week at a glance</summary><div id="recapStats" class="recap-stats"></div></details>
       <footer class="foot">
         <div class="sync-status">
           <span class="dot" id="syncDot" aria-hidden="true"></span>
