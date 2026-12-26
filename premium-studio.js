@@ -31,7 +31,7 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
   }
   function show(title,kicker='Fitness studio') {
     dialogVersion++;
-    motion?.dispose?.();motion?.pause();motion=null;body.replaceChildren();$('premiumDialogTitle').textContent=title;$('premiumKicker').textContent=kicker;
+    motion?.dispose?.();motion?.pause();motion=null;body.classList.remove('exercise-library-content');body.replaceChildren();$('premiumDialogTitle').textContent=title;$('premiumKicker').textContent=kicker;
     if(!dialog.open)dialog.showModal();dialog.scrollTop=0;return body;
   }
   $('closePremiumDialog').onclick=()=>dialog.close();
@@ -353,7 +353,12 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     const credit=el('p','sub','Character renders · ');
     const creditLink=el('a','','Renderpeople');creditLink.href='https://renderpeople.com/';creditLink.target='_blank';creditLink.rel='noopener';
     credit.append(creditLink);
-    body.append(search.wrap,label,stage,positions,scrub,controls,cue,el('p','sub','Rendered examples use a scanned character and approximate poses. Rotate through eight views and scrub the movement. Adjust equipment and range to your body. Stop if you feel pain and ask a qualified trainer for an in-person form check.'),credit);filter();
+    const filters=el('div','library-filters'), preview=el('div','library-preview'), guidePanel=el('div','library-guide');
+    filters.append(search.wrap,label);
+    preview.append(stage,positions,scrub,controls);
+    guidePanel.append(cue,el('p','sub','Rendered examples use a scanned character and approximate poses. Rotate through eight views and scrub the movement. Adjust equipment and range to your body. Stop if you feel pain and ask a qualified trainer for an in-person form check.'),credit);
+    body.classList.add('exercise-library-content');
+    body.append(filters,preview,guidePanel);filter();
   }
   const actions={nutrition:()=>{dialog.close();openView('food');},recovery:recoveryEditor,challenges,progress,report:()=>{reportWeek=0;report();},coach:smart,library};
   function cardOrder(){
@@ -368,7 +373,8 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     head.append(copy,button(editingOrder?'Done':'Arrange cards',()=>{editingOrder=!editingOrder;render();}));root.append(head);
     const quick=$('dashboardQuickActions');quick.replaceChildren();
     quick.append(button('Scan meal',photoEditor,'primary compact'),button('Log food',()=>foodEditor(),'secondary compact'),
-      button('Check recovery',recoveryEditor,'secondary compact'),button('Rest timer',()=>$('openTimer').click(),'secondary compact'));
+      button('Check recovery',recoveryEditor,'secondary compact'),button('Rest timer',()=>$('openTimer').click(),'secondary compact'),
+      button('Exercise library',library,'secondary compact'));
     const grid=el('div','premium-grid');
     const w=weekData(), r=recovery().find(x=>x.date===today()), score=core.readiness(r);
     const descriptions={

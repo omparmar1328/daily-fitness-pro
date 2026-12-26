@@ -2557,3 +2557,18 @@ input.movement-scrub {
 .render-viewer-tools span { font-size: .73rem; color: var(--muted); text-align: center; }
 .render-viewer-tools button { min-height: 40px; padding: 6px 9px; white-space: nowrap; }
 .render-fallback-note { padding: 0 10px; }
+
+/* Keep the exercise preview and its guidance visible together on desktop. */
+.exercise-library-content .library-filters,
+.exercise-library-content .library-preview,
+.exercise-library-content .library-guide { display: grid; gap: 12px; min-width: 0; }
+.exercise-library-content .library-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.exercise-library-content .movement-stage { align-content: center; }
+@media (min-width: 761px) {
+  .premium-dialog:has(.exercise-library-content) { width: min(920px,calc(100% - 32px)); }
+  #premiumDialogBody.exercise-library-content { grid-template-columns: minmax(280px, .95fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+  .exercise-library-content .library-filters { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .exercise-library-content .library-filters { grid-template-columns: 1fr; }
+}
