@@ -31,11 +31,11 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
   }
   function show(title,kicker='Fitness studio') {
     dialogVersion++;
-    motion?.pause();motion=null;body.replaceChildren();$('premiumDialogTitle').textContent=title;$('premiumKicker').textContent=kicker;
+    motion?.dispose?.();motion?.pause();motion=null;body.replaceChildren();$('premiumDialogTitle').textContent=title;$('premiumKicker').textContent=kicker;
     if(!dialog.open)dialog.showModal();dialog.scrollTop=0;return body;
   }
   $('closePremiumDialog').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{dialogVersion++;motion?.pause();motion=null;});
+  dialog.addEventListener('close',()=>{dialogVersion++;motion?.dispose?.();motion?.pause();motion=null;});
   async function update(patch){
     await saveProfile({...getProfile(),premium:{...pref(),...patch}});
     render();
@@ -327,10 +327,15 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     controls.append(toggle,switchSide);stage.append(svg);
     scrub.oninput=()=>{playing=false;toggle.textContent='Play movement';motion?.seek(Number(scrub.value)/100,side);};
     function draw(){
-      motion?.pause();motion=null;playing=false;toggle.textContent='Play movement';
+      motion?.dispose?.();motion?.pause();motion=null;stage.replaceChildren(svg);svg.removeAttribute('hidden');playing=false;toggle.textContent='Play movement';
       const ex=catalog().find(x=>x.name===select.value);if(!ex){cue.textContent='No matching exercises.';stage.hidden=true;controls.hidden=true;scrub.hidden=true;positions.hidden=true;return;}
       const guide=window.FitnessMotion.guide(ex.name);side=1;scrub.value='0';
-      motion=window.FitnessMotion.mount(svg,ex.name,t=>{scrub.value=String(Math.round(t*100));});
+      if(!guide){
+        stage.hidden=true;controls.hidden=true;scrub.hidden=true;positions.hidden=true;
+        cue.replaceChildren(el('p','sub','No preview is available for this custom exercise.'),el('p','sub',ex.cue));
+        return;
+      }
+      motion=window.FitnessRenderViewer.mount(stage,svg,ex.name,t=>{scrub.value=String(Math.round(t*100));});
       toggle.disabled=!motion;stage.hidden=!motion;controls.hidden=!motion;scrub.hidden=!motion;positions.hidden=!motion;
       switchSide.hidden=ex.name!=='Dead Bug';
       cue.replaceChildren();
@@ -345,7 +350,10 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
       catalog().filter(x=>(x.name+' '+x.muscle).toLowerCase().includes(q)).forEach(x=>{const o=el('option','',x.name);o.value=x.name;select.append(o);});draw();
     }
     search.input.oninput=filter;select.onchange=draw;
-    body.append(search.wrap,label,stage,positions,scrub,controls,cue,el('p','sub','Diagrams illustrate a controlled example. Adjust equipment and range to your body. Stop if you feel pain and ask a qualified trainer for an in-person form check.'));filter();
+    const credit=el('p','sub','Character renders · ');
+    const creditLink=el('a','','Renderpeople');creditLink.href='https://renderpeople.com/';creditLink.target='_blank';creditLink.rel='noopener';
+    credit.append(creditLink);
+    body.append(search.wrap,label,stage,positions,scrub,controls,cue,el('p','sub','Rendered examples use a scanned character and approximate poses. Rotate through eight views and scrub the movement. Adjust equipment and range to your body. Stop if you feel pain and ask a qualified trainer for an in-person form check.'),credit);filter();
   }
   const actions={nutrition:()=>{dialog.close();openView('food');},recovery:recoveryEditor,challenges,progress,report:()=>{reportWeek=0;report();},coach:smart,library};
   function cardOrder(){

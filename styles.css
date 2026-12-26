@@ -2542,3 +2542,18 @@ input.movement-scrub {
   border: 1px solid var(--border); border-radius: 13px; background: var(--surface-soft);
 }
 .movement-instruction strong { color: var(--ink); font-size: .85rem; }
+
+
+/* Rendered exercise previews load only when the library opens. */
+.render-viewer { width: min(100%, 360px); display: grid; justify-items: center; gap: 8px; }
+.render-viewer[hidden], .movement-stage svg[hidden] { display: none; }
+.render-viewer canvas {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 12px;
+  background: #788183; touch-action: pan-y; cursor: grab;
+}
+.render-viewer canvas:active { cursor: grabbing; }
+.render-viewer canvas:focus-visible { outline: 3px solid var(--forest-mid); outline-offset: 2px; }
+.render-viewer-tools { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; }
+.render-viewer-tools span { font-size: .73rem; color: var(--muted); text-align: center; }
+.render-viewer-tools button { min-height: 40px; padding: 6px 9px; white-space: nowrap; }
+.render-fallback-note { padding: 0 10px; }

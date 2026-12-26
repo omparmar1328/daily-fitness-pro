@@ -195,9 +195,9 @@
       armAngles=sides.map(()=>d.bent?[m(0,-55),0,m(0,40),0]:[m(90,-18),0,90,0]);
       equipment=d.bent?'barbell':'rowCable';
     }else if(kind==='squat'||kind==='deadlift'||kind==='lunge'||kind==='calf'){
-      if(kind==='squat'){tilt=m(0,35);legAngles=sides.map(()=>[m(0,85),m(0,25)]);equipment='squatbar';}
-      if(kind==='deadlift'){tilt=m(72,0);legAngles=sides.map(()=>[m(55,0),m(32,0)]);equipment='deadbar';}
-      if(kind==='lunge'){tilt=m(0,12);legAngles=[[0,0],[m(0,65),m(0,15)]];}
+      if(kind==='squat'){tilt=m(0,35);legAngles=sides.map(()=>[m(0,90),m(0,-20)]);equipment='squatbar';}
+      if(kind==='deadlift'){tilt=m(72,0);legAngles=sides.map(()=>[m(55,0),m(-15,0)]);equipment='deadbar';}
+      if(kind==='lunge'){tilt=m(0,12);legAngles=[[0,0],[m(0,85),m(0,-10)]];}
       if(kind==='calf'){tilt=0;legAngles=sides.map(()=>[0,0]);footMode='calf';equipment='step';}
       const [a,b]=legAngles[1], v=add(mul(leg(a),L.thigh),mul(leg(b),L.shin));
       const ankleY=kind==='calf'?.055+L.foot*sin(30*t):.055;
@@ -211,7 +211,7 @@
       }
     }else if(['legpress','extension','legcurl'].includes(kind)){
       hip=[0,.55,0];tilt=kind==='legpress'?-35:-8;view='side';
-      if(kind==='legpress')legAngles=sides.map(()=>[m(125,104),m(10,65)]);
+      if(kind==='legpress')legAngles=sides.map(()=>[m(110,75),m(-20,65)]);
       if(kind==='extension')legAngles=sides.map(()=>[90,m(0,85)]);
       if(kind==='legcurl')legAngles=sides.map(()=>[90,m(75,-10)]);
       armAngles=sides.map(()=>[5,0,30,0]);equipment=kind;

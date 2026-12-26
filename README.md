@@ -211,3 +211,26 @@ This app has no build step. Upload the files directly via Git to any static host
 Run `node --test tests/exercise-motion.test.mjs` to check catalog coverage, joint segment lengths, position direction and SVG playback. Run `node scripts/audit-exercise-motion.cjs /tmp/fitness-motion-audit` to generate start, middle and end contact sheets for visual review.
 
 Technique references used for general form guidance include [ACE beginner strength training](https://www.acefitness.org/resources/everyone/blog/3714/beginner-strength-training-workout/), [Muscle & Strength seated leg curl](https://www.muscleandstrength.com/exercises/seated-leg-curl), [leg extension](https://cdn.muscleandstrength.com/exercises/leg-extension.html) and [overhead rope extension](https://www.muscleandstrength.com/exercises/overhead-tricep-extension.html). Automated geometry checks cannot establish individual safety or replace a trainer’s review.
+
+## Exercise library character previews
+
+The library includes rendered exercise previews based on the locally supplied Renderpeople Nathan character. Each preview has nine positions and eight camera angles. Open Exercise library, drag the preview or use Rotate left and Rotate right, then play or scrub the movement. Dead Bug includes a second side.
+
+The images are illustrative, generated from the app's movement definitions. They have not been independently reviewed by a qualified trainer. Follow the written setup and safety cues and verify technique with a trainer. The viewer uses pre-rendered images, so rotation is in 45-degree steps.
+
+The licensed FBX and its textures remain local and are excluded from Git. Only the rendered images are included in the app. Review [Renderpeople's terms](https://renderpeople.com/general-terms-and-conditions/) before publishing. The preview images load on demand and the service worker retains up to four recently loaded image sets.
+
+### Regenerating previews
+
+With a licensed copy of the same Nathan FBX and Blender installed, run the following from the project directory. Replace the FBX and Blender paths with your local paths.
+
+```sh
+node scripts/export-exercise-poses.cjs /tmp/fitness-poses.json
+export FITNESS_FBX="/path/to/rp_nathan_animated_003_walking.fbx"
+export FITNESS_POSES=/tmp/fitness-poses.json
+export FITNESS_RENDER_DIR=/tmp/fitness-renders
+/path/to/Blender -b -t 4 --python-exit-code 1 -P scripts/render-exercise-frames.py
+swift scripts/build-exercise-atlases.swift "$FITNESS_RENDER_DIR" assets/exercise-renders
+```
+
+The renderer expects the Nathan skeleton and companion textures. The atlas builder requires macOS. After changing the images, increment the render cache version in `sw.js`.

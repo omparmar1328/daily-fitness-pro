@@ -4,3 +4,6 @@
 .env.*.local
 node_modules/
 *.log
+
+# Licensed source character files stay local. Only rendered exercise images are published.
+11-rp_nathan_animated_003_walking_c4d/
