@@ -53,8 +53,11 @@
       name: mappedName,
       muscle: mappedName === 'Dead Bug' || mappedName === 'Side-Lying Crunch' ? 'Core' : row[2],
       type: row[6],
-      cue: row[7],
-      alt: row[8],
+      cue: mappedName === 'Dead Bug'
+        ? 'Keep ribs and pelvis steady. Reach one arm and the opposite leg only as far as you can without arching.'
+        : mappedName === 'Side-Lying Crunch'
+          ? 'Lie on your side with hips stacked. Lift the upper ribs gently without pulling on your neck.' : row[7],
+      alt: mappedName === 'Dead Bug' ? 'Heel taps' : mappedName === 'Side-Lying Crunch' ? 'Standing side bend without load' : row[8],
       target: '3 × 12–15'
     };
   });

@@ -6,7 +6,7 @@ A mobile-friendly fitness tracking web app designed for simple daily check-ins, 
 
 Today includes rearrangeable dashboard cards and quick food, photo and recovery logging. Show all cards to open the weekly report, personal challenges, progress dashboard, smart workout coach and exercise library. Workout also provides direct access to the coach and library. Profile includes a text-size control.
 
-The workout coach uses the last three-set log and the latest daily recovery check-in to suggest a starting load. Suggestions are estimates and should be adjusted to available equipment and comfortable technique. Exercise animations illustrate simplified movement patterns. Custom exercises without a recognized pattern retain their written cues.
+The workout coach uses the last three-set log and the latest daily recovery check-in to suggest a starting load. Suggestions are estimates and should be adjusted to available equipment and comfortable technique. The exercise library includes 35 explicitly mapped position diagrams with setup, execution, cautions and alternatives. Playback is optional and supports scrubbing between positions. Custom exercises have written cues only. Diagrams illustrate example technique and equipment varies. Have a qualified trainer review technique in person.
 
 The food diary calculates nutrients from portion weight and per-100-g values. Its Indian recipe reference is the [Anuvaad Indian Nutrient Databank](https://www.anuvaad.org.in/indian-nutrient-databank/) workbook, version 2024.11. The compact catalog contains 1,014 entries. To regenerate it from the downloaded workbook, run `python3 scripts/import-indb.py /path/to/Anuvaad_INDB_2024.11.xlsx`.
 
@@ -205,3 +205,9 @@ This app has no build step. Upload the files directly via Git to any static host
 - **Target:** 3 sets × 12–15 reps per exercise. Use `0 kg` for bodyweight exercises and weight per hand for dumbbells.
 - **Progression cue:** When all 3 sets hit 15 clean reps comfortably, the app suggests increasing the weight slightly next session.
 - **Diet focus:** Indian vegetarian food plus eggs (oats, milk, eggs, dal, rice, roti, paneer, soya chunks, curd, bananas, vegetables). On Sunday rest days, the gym snack is automatically skipped.
+
+### Exercise diagram checks
+
+Run `node --test tests/exercise-motion.test.mjs` to check catalog coverage, joint segment lengths, position direction and SVG playback. Run `node scripts/audit-exercise-motion.cjs /tmp/fitness-motion-audit` to generate start, middle and end contact sheets for visual review.
+
+Technique references used for general form guidance include [ACE beginner strength training](https://www.acefitness.org/resources/everyone/blog/3714/beginner-strength-training-workout/), [Muscle & Strength seated leg curl](https://www.muscleandstrength.com/exercises/seated-leg-curl), [leg extension](https://cdn.muscleandstrength.com/exercises/leg-extension.html) and [overhead rope extension](https://www.muscleandstrength.com/exercises/overhead-tricep-extension.html). Automated geometry checks cannot establish individual safety or replace a trainer’s review.

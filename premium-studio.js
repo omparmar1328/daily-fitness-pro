@@ -317,23 +317,35 @@ window.createPremiumStudio = function({$,state,stamp,getProfile,saveProfile,toas
     show('Exercise library','Movement guide');
     const search=field('Search exercises','search','',{placeholder:'Search name or muscle'}), select=el('select'), label=el('label','field','Exercise');label.append(select);
     const stage=el('div','movement-stage'), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('role','img');svg.setAttribute('aria-label','Simplified movement demonstration');
-    const cue=el('p','sub'), controls=el('div','premium-actions');
-    let playing=false;
+    svg.setAttribute('role','img');svg.setAttribute('aria-label','Exercise position diagram');
+    const cue=el('div','movement-instructions'), controls=el('div','premium-actions movement-controls');
+    const scrub=el('input','movement-scrub');scrub.type='range';scrub.min='0';scrub.max='100';scrub.value='0';scrub.setAttribute('aria-label','Movement position');
+    const positions=el('div','movement-positions');positions.append(el('span','','Start position'),el('span','','End position'));
+    let playing=false, side=1;
     const toggle=button('Play movement',()=>{if(!motion)return;playing=!playing;playing?motion.play():motion.pause();toggle.textContent=playing?'Pause movement':'Play movement';});
-    controls.append(toggle);stage.append(svg);
+    const switchSide=button('Switch side',()=>{side=-side;playing=false;toggle.textContent='Play movement';motion?.seek(Number(scrub.value)/100,side);},'secondary compact');
+    controls.append(toggle,switchSide);stage.append(svg);
+    scrub.oninput=()=>{playing=false;toggle.textContent='Play movement';motion?.seek(Number(scrub.value)/100,side);};
     function draw(){
       motion?.pause();motion=null;playing=false;toggle.textContent='Play movement';
-      const ex=catalog().find(x=>x.name===select.value);if(!ex){cue.textContent='No matching exercises.';stage.hidden=true;return;}
-      stage.hidden=false;motion=window.FitnessMotion.mount(svg,ex.name);cue.textContent=ex.cue+' Alternative: '+ex.alt+'.';
-      toggle.disabled=!motion;stage.hidden=!motion;
+      const ex=catalog().find(x=>x.name===select.value);if(!ex){cue.textContent='No matching exercises.';stage.hidden=true;controls.hidden=true;scrub.hidden=true;positions.hidden=true;return;}
+      const guide=window.FitnessMotion.guide(ex.name);side=1;scrub.value='0';
+      motion=window.FitnessMotion.mount(svg,ex.name,t=>{scrub.value=String(Math.round(t*100));});
+      toggle.disabled=!motion;stage.hidden=!motion;controls.hidden=!motion;scrub.hidden=!motion;positions.hidden=!motion;
+      switchSide.hidden=ex.name!=='Dead Bug';
+      cue.replaceChildren();
+      if(guide){
+        [['Set up',guide.setup],['Perform',guide.move],['Watch for',guide.avoid],['Alternative',guide.alternative]].forEach(([title,text])=>{
+          const row=el('div','movement-instruction');row.append(el('strong','',title),el('p','sub',text));cue.append(row);
+        });
+      }else cue.append(el('p','sub','No diagram is available for this custom exercise.'),el('p','sub',ex.cue));
     }
     function filter(){
       const q=search.input.value.toLowerCase();select.replaceChildren();
       catalog().filter(x=>(x.name+' '+x.muscle).toLowerCase().includes(q)).forEach(x=>{const o=el('option','',x.name);o.value=x.name;select.append(o);});draw();
     }
     search.input.oninput=filter;select.onchange=draw;
-    body.append(search.wrap,label,stage,controls,cue,el('p','sub','Demonstrations show simplified movement patterns. Equipment and setup vary by exercise.'));filter();
+    body.append(search.wrap,label,stage,positions,scrub,controls,cue,el('p','sub','Diagrams illustrate a controlled example. Adjust equipment and range to your body. Stop if you feel pain and ask a qualified trainer for an in-person form check.'));filter();
   }
   const actions={nutrition:()=>{dialog.close();openView('food');},recovery:recoveryEditor,challenges,progress,report:()=>{reportWeek=0;report();},coach:smart,library};
   function cardOrder(){

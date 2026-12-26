@@ -2526,3 +2526,19 @@ dialog[open] { animation: dialog-reveal .22s ease-out both; }
   }
   .dashboard-quick-actions button { width: 100%; }
 }
+
+/* Exercise position diagrams and manual playback controls */
+.movement-stage { min-height: 230px; padding: 8px; }
+.movement-stage svg { width: min(100%,520px); height: auto; max-height: 340px; }
+.movement-positions { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; font-weight: 650; }
+input.movement-scrub {
+  padding: 0; border: 0; background: transparent; accent-color: #659951;
+  width: 100%; min-height: 28px; cursor: pointer;
+}
+.movement-controls button { width: auto; margin: 0; }
+.movement-instructions { display: grid; gap: 8px; }
+.movement-instruction {
+  display: grid; gap: 3px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 13px; background: var(--surface-soft);
+}
+.movement-instruction strong { color: var(--ink); font-size: .85rem; }
