@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#23483b">
+  <script>
+    try {
+      const preference = localStorage.getItem('fitness-theme') || 'system';
+      document.documentElement.dataset.theme = preference === 'system'
+        ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
+    } catch {}
+  </script>
   <meta name="description" content="Daily Fitness Pro — simple daily workout, Indian vegetarian + eggs nutrition, and weight progression tracker.">
   <title>Daily Fitness Pro</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -31,6 +38,7 @@
         <div class="top-actions">
           <button type="button" id="todayBtn" class="quiet">Today</button>
           <button type="button" class="quiet" data-open-profile>Profile</button>
+          <label class="theme-picker"><span class="sr-only">Appearance</span><select id="themeSelect" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
           <button type="button" id="accountBtn" class="account-btn" aria-haspopup="dialog">
             <span class="avatar" id="accountAvatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.2-3.8 4-5.5 7-5.5s5.8 1.7 7 5.5"/></svg>
@@ -265,6 +273,11 @@
 
       <!-- View 3: Nutrition Page -->
       <section id="nutritionView" class="view hidden">
+        <div class="nutrition-studio-bar">
+          <div><div class="eyebrow-dark">Nutrition studio</div><strong>Your meal schedule</strong><p class="sub">Edit meals, portions, habits and daily targets.</p></div>
+          <button type="button" class="secondary compact" id="editNutrition">Customize plan</button>
+        </div>
+        <div id="nutritionTargetsDisplay" class="nutrition-targets hidden"></div>
         <div class="sectionhead">
           <div>
             <h2>Meals &amp; habits</h2>
@@ -530,6 +543,20 @@
   <!-- Toast -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+  <dialog id="nutritionDialog" class="nutrition-dialog" aria-labelledby="nutritionDialogTitle">
+    <form id="nutritionEditorForm">
+      <div class="sectionhead"><div><div class="eyebrow-dark">Nutrition studio</div><h2 id="nutritionDialogTitle">Customize your plan</h2></div><button type="button" class="mini-btn" id="closeNutritionEditor">Close</button></div>
+      <p class="sub">Set optional daily targets and edit each day's meals or habits. Portions are yours to define.</p>
+      <div id="nutritionTargetFields" class="fields"></div>
+      <label class="field">Dietary preferences and notes<textarea id="nutritionNotes" rows="2" maxlength="500" placeholder="Food preferences, allergies, budget or meal timing"></textarea></label>
+      <div class="sectionhead section-gap"><h3>Daily schedule</h3><button type="button" class="mini-btn" id="copyNutritionDay">Copy day to week</button></div>
+      <div id="nutritionDayTabs" class="plan-days"></div>
+      <div id="nutritionMealEditor" class="nutrition-meal-editor"></div>
+      <button type="button" class="secondary" id="addNutritionMeal">Add meal or habit</button>
+      <p id="nutritionEditorStatus" class="sub" role="status"></p>
+      <button type="submit" class="primary" id="saveNutritionPlan">Save nutrition plan</button>
+    </form>
+  </dialog>
   <dialog id="athleteDialog" class="athlete-dialog" aria-labelledby="athleteDialogTitle">
     <button type="button" class="mini-btn dialog-close" id="closeAthleteDialog">Close</button>
     <h2 id="athleteDialogTitle" class="sr-only">Athlete profile</h2>
@@ -540,6 +567,8 @@
   <script src="config.js" defer></script>
   <script src="sync-queue.js" defer></script>
   <script src="avatar-studio.js" defer></script>
+  <script src="nutrition-studio.js" defer></script>
+  <script src="appearance.js" defer></script>
   <script src="fitness-features.js" defer></script>
   <script src="app.js" defer></script>
 </body>

@@ -2094,7 +2094,7 @@
     });
   }
 
-  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck });
+  features = window.createFitnessFeatures({ state, plan: PLAN, split: SPLIT, dayShort: DAY_SHORT, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, mealItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck });
 
   // ---------- Boot ----------
   async function boot() {

@@ -1,6 +1,6 @@
-const CACHE = 'daily-fitness-shell-v5';
+const CACHE = 'daily-fitness-shell-v6';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'fitness-features.js', 'config.js',
-  'sync-queue.js', 'avatar-studio.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png'];
+  'sync-queue.js', 'avatar-studio.js', 'nutrition-studio.js', 'appearance.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png'];
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
 const urls = ASSETS.map(path => new URL(path, self.registration.scope).href);
 self.addEventListener('install', event => {

@@ -1,4 +1,4 @@
-window.createFitnessFeatures = function ({ state, plan, split, dayShort, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck }) {
+window.createFitnessFeatures = function ({ state, plan, split, dayShort, render, toast, closeAuthModal, stamp, $, askConfirm, workoutItemsForDayIndex, mealItemsForDayIndex, dayIndexFromDate, recordSession, toggleCheck }) {
   const names = new Map(plan.map(x => [x.name, x]));
   const muscles = {
     'Chest': ['Chest', 'Upper chest'], 'Back': ['Lats', 'Mid back', 'Glutes, hamstrings, back'],
@@ -12,7 +12,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   const labels = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Rest'];
   const blank = () => ({ nickname: '', goal: 'Build muscle', experience: 'Beginner', diet: '', equipment: '', notes: '', leaderboard: false, measurements: [], days: null, nutrition: '', nutritionDays: null, customExercises: [], avatar: '💪', avatarConfig: portraits.normalize(), profilePhoto: '', sharePhoto: false, chatMessages: [] });
   let userId = null, profile = blank(), chat = [], pending = false, rankRequest = 0, failedRequest = null;
-  let draftDays = null, draftCustom = [], editingDay = false, editingDate = null;
+  let draftDays = null, draftCustom = [], editingDay = false, editingDate = null, nutritionStudio = null;
   const key = () => 'daily-fitness-profile-v1:' + (userId || 'guest');
   function read() {
     try { return { ...blank(), ...JSON.parse(localStorage.getItem(key()) || '{}') }; }
@@ -43,23 +43,16 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   function meals(i) {
     const rows = profile.nutritionDays?.[i];
     return Array.isArray(rows) && rows.length ? rows.map(m => ({
-      key: 'Plan: ' + m.name, title: m.name, desc: m.detail
+      key: m.key || 'Plan: ' + m.name, title: m.name, desc: window.FitnessNutrition.summary(m)
     })) : null;
   }
   function validMeals(raw) {
-    if (!Array.isArray(raw) || raw.length !== 7) return null;
-    const result = raw.map(day => {
-      if (!Array.isArray(day)) return [];
-      const seen = new Set();
-      return day.filter(m => m && typeof m.name === 'string' && typeof m.detail === 'string')
-        .slice(0, 6).map(m => ({ name: m.name.trim().slice(0, 50), detail: m.detail.trim().slice(0, 300) }))
-        .filter(m => m.name && !seen.has(m.name) && seen.add(m.name));
-    });
-    return result.every(day => day.length) ? result : null;
+    return window.FitnessNutrition.normalizeMeals(raw);
   }
   function renderNutrition() {
     $('personalNutrition').classList.toggle('hidden', !profile.nutrition);
     $('personalNutritionText').textContent = profile.nutrition || '';
+    nutritionStudio?.render();
   }
   function needsProfile() { return !profile.measurements.length; }
   function template(label) {
@@ -102,7 +95,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   function open(view) {
     closeAuthModal();
-    state.view = view; enter(view); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    state.view = view; enter(view); render(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function fillProfile() {
     const latest = profile.measurements[profile.measurements.length - 1] || {};
@@ -452,7 +445,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
         content.append(element('h5', 'plan-day-title', data.nutritionDays ? dayShort[selected] + ' · Meals' : 'Nutrition guidance'));
         if (data.nutritionDays) data.nutritionDays[selected].forEach(meal => {
           const row = element('div', 'plan-meal');
-          row.append(element('strong', '', meal.name), element('p', '', meal.detail)); content.append(row);
+          row.append(element('strong', '', meal.name), element('p', '', window.FitnessNutrition.summary(meal))); content.append(row);
         });
         if (data.nutrition) {
           const details = element('details', 'plan-guidance');
@@ -781,6 +774,8 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
     next.customExercises = Array.isArray(raw.customExercises) ? raw.customExercises.filter(x => x && typeof x.name === 'string' && x.name.length <= 80 && muscles[x.muscle]).slice(0, 100) : [];
     if (raw.days) next.days = validDays(raw.days, false, new Map([...names.keys(), ...next.customExercises.map(x => x.name)].map(n => [n,true])));
     next.nutritionDays = validMeals(raw.nutritionDays);
+    next.nutritionTargets = window.FitnessNutrition.targets(raw.nutritionTargets);
+    next.nutritionNotes = typeof raw.nutritionNotes === 'string' ? raw.nutritionNotes.slice(0,500) : '';
     await saveProfile(next);
   }
   let sessionDraft = null, sessionDraftKey = '', sessionReturn = 'work';
@@ -1026,6 +1021,11 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
   }
   function bind() {
     bindTimer(); bindCoachTools(); loadChat();
+    nutritionStudio = window.FitnessNutrition.init({$, dayShort, getProfile:() => profile, saveProfile, toast,
+      getMeals:i => profile.nutritionDays?.[i]
+        ? profile.nutritionDays[i].map(m => ({...m, title:m.name, desc:m.detail, key:m.key || 'Plan: ' + m.name}))
+        : mealItemsForDayIndex(i) });
+    nutritionStudio.render();
     renderNutrition();
     bindPortrait();
     Object.keys(muscles).forEach(m => { const opt = element('option', '', m); opt.value = m; $('customMuscle').append(opt); });
@@ -1078,7 +1078,7 @@ window.createFitnessFeatures = function ({ state, plan, split, dayShort, render,
           catch (err) { apply.disabled = false; toast(err.message); }
         };
         actions.append(apply, cancel); box.append(actions);
-        box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        box.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       } catch (err) { $('planFeedback').textContent = err.message + ' You can try again.'; }
       finally { btn.disabled = false; btn.textContent = 'Ask AI to build my plan'; }
     };

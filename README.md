@@ -2,6 +2,14 @@
 
 A mobile-friendly fitness tracking web app designed for simple daily check-ins, workout logging, Indian vegetarian + eggs nutrition tracking, and permanent weight progression history — powered by **Supabase** (with seamless offline local storage support).
 
+## Appearance and Nutrition Studio
+
+Choose System, Light or Dark in the header. The browser remembers the choice. Navigation, dialogs and plan changes use subtle animations that respect the device's reduced-motion preference.
+
+Open **Nutrition → Customize plan** to edit meals and habits for each weekday, add portions and optional nutrition values, set daily calorie and macro targets, and save dietary notes. You can copy one day's schedule to the whole week. Changes are saved with the existing profile settings. Signed-in users need a connection to save plan edits.
+
+Publish `appearance.js` and `nutrition-studio.js` with the other static files. This update requires no additional SQL or Edge Function deployment.
+
 ## Portrait Studio
 
 Profile includes an animated illustrated avatar with skin tone, face shape, hair, eyes, training clothes, accessories, expression and backdrop controls. You can also add a photo and tap or swipe the portrait to flip between the two. Save the profile to keep your changes.
